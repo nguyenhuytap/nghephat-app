@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   StyleSheet,
   Text,
@@ -14,7 +14,6 @@ import {
   Image,
   ImageBackground,
   Modal,
-  Alert,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
@@ -22,7 +21,7 @@ import * as Haptics from 'expo-haptics';
 import * as SecureStore from 'expo-secure-store';
 import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 
-// --- BUNDLED ZEN ARTWORK ASSETS (Instant zero-latency offline & online rendering) ---
+// --- BUNDLED ZEN ARTWORK ASSETS ---
 const IMG_LOTUS_AVATAR = require('./assets/lotus_avatar.jpg');
 const IMG_HERO_LOTUS_POND = require('./assets/hero_lotus_pond.jpg');
 const IMG_THUMB_LOTUS = require('./assets/thumb_lotus.jpg');
@@ -57,6 +56,7 @@ export interface MusicTrack {
   seconds: number;
   credit: string;
   youtube_id?: string;
+  chant_lyrics?: string;
 }
 
 export interface BookItem {
@@ -80,7 +80,16 @@ export interface ChapterItem {
   audio_url: string;
 }
 
-// --- BUILT-IN CATALOG MATCHING THE DESIGN ---
+export interface DharmaAffiliateGift {
+  id: string;
+  title: string;
+  subtitle: string;
+  tag: string;
+  url: string;
+  thumb: any;
+}
+
+// --- BUILT-IN CATALOG WITH CHANT LYRICS FOR ELDERLY & CHANTING PRACTITIONERS ---
 const FALLBACK_TRACKS: MusicTrack[] = [
   {
     id: 67,
@@ -96,6 +105,8 @@ const FALLBACK_TRACKS: MusicTrack[] = [
     seconds: 3660,
     credit: 'Phạn âm 432Hz · NghePhat.com biên tập',
     youtube_id: '9dufUpWxuE8',
+    chant_lyrics:
+      'Namo Ratnatrayāya\nNama Āryāvalokiteśvarāya\nBodhisattvāya Mahāsattvāya\nMahākāruṇikāya\nOṃ Sarva Abhaya Śodhanāya\nTasya Namaskṛtvā Idbham Āryāvalokiteśvara Stavama Nīlakaṇṭha Nāma\nHṛdayaṃ Vartayiṣyāmi Sarvārtha Sādhanaṃ Śubham\nAjeyaṃ Sarva Bhūtānāṃ Bhava Mārga Viśodhakam...',
   },
   {
     id: 60,
@@ -110,6 +121,8 @@ const FALLBACK_TRACKS: MusicTrack[] = [
     local_thumb: IMG_THUMB_RIVER,
     seconds: 594,
     credit: 'Phạn âm cổ truyền · NghePhat.com',
+    chant_lyrics:
+      'Nam mô Đại Bi Hội Thượng Phật Bồ Tát (3 lần)\nThiên thủ thiên nhãn vô ngại đại bi tâm đà la ni.\nNam mô hắc ra đát na đa ra dạ da.\nNam mô a rị da, bà lô yết đế thước bát ra da.\nBồ đề tát đỏa bà da, ma ha tát đỏa bà da.\nMa ha ca lô ni ca da, án, tát bàn ra phạt曳, số đát na đát tỏa...',
   },
   {
     id: 61,
@@ -123,6 +136,8 @@ const FALLBACK_TRACKS: MusicTrack[] = [
     local_thumb: IMG_THUMB_FOREST,
     seconds: 540,
     credit: 'Phạn âm truyền thống · NghePhat.com',
+    chant_lyrics:
+      'Oṃ Maṇi Padme Hūṃ\n(Án Ma Ni Bát Mê Hồng)\n\n• Oṃ: Tịnh hóa tâm kiêu mạn, mở cánh cửa từ bi\n• Maṇi: Viên ngọc như ý của tâm Bồ-đề\n• Padme: Hoa sen thanh khiết giữa bùn nhơ không nhiễm\n• Hūṃ: Trí tuệ bất động thành tựu viên mãn',
   },
   {
     id: 62,
@@ -136,6 +151,8 @@ const FALLBACK_TRACKS: MusicTrack[] = [
     local_thumb: IMG_THUMB_BUDDHA,
     seconds: 540,
     credit: 'Phạn âm truyền thống · NghePhat.com',
+    chant_lyrics:
+      'Gate Gate Pāragate Pārasaṃgate Bodhi Svāhā\n(Yết đế, yết đế, ba la yết đế, ba la tăng yết đế, Bồ đề tát bà ha)\n\nQua rồi, qua rồi, qua bờ bên kia rồi, tất cả cùng qua bờ giác ngộ hoàn toàn, thành tựu viên mãn!',
   },
   {
     id: 66,
@@ -149,6 +166,8 @@ const FALLBACK_TRACKS: MusicTrack[] = [
     local_thumb: IMG_THUMB_LOTUS_PINK,
     seconds: 1800,
     credit: 'Phạn âm truyền thống · NghePhat.com',
+    chant_lyrics:
+      'Nam Mô A Di Đà Phật\n\nA Di Đà Phật thân kim sắc\nTướng tốt quang minh tự trang nghiêm\nNăm Tu Di uyển chuyển bạch hào\nBốn biển lớn trong ngần mắt biếc\nTrong hào quang hóa vô số Phật\nVô số Bồ Tát hiện ở trong\nBốn mươi tám nguyện độ chúng sinh\nChín phẩm sen vàng lên giải thoát.',
   },
   {
     id: 63,
@@ -162,6 +181,8 @@ const FALLBACK_TRACKS: MusicTrack[] = [
     local_thumb: IMG_THUMB_STONES,
     seconds: 735,
     credit: 'Phạn âm truyền thống · NghePhat.com',
+    chant_lyrics:
+      'Tadyathā: Oṃ Bhaiṣajye Bhaiṣajye Mahābhaiṣajye, Bhaiṣajya Rāje Samudgate Svāhā.\n(Đát điệt tha: Án bệ sát thệ, bệ sát thệ, bệ sát xã, tam một yết đế tóa ha)\n\nNguyện đem công đức trì niệm chú Dược Sư cầu nguyện bá bệnh tiêu trừ, thân tâm an lạc.',
   },
   {
     id: 64,
@@ -175,6 +196,8 @@ const FALLBACK_TRACKS: MusicTrack[] = [
     local_thumb: IMG_THUMB_CANDLE,
     seconds: 540,
     credit: 'Phạn âm truyền thống · NghePhat.com',
+    chant_lyrics:
+      'Oṃ Tāre Tuttāre Ture Svāhā\n\nCon kính lễ Đức Lục Độ Mẫu Tara từ bi, bậc giải thoát mọi nỗi sợ hãi, tai ương và ban trải bình an vô lượng.',
   },
   {
     id: 65,
@@ -188,6 +211,8 @@ const FALLBACK_TRACKS: MusicTrack[] = [
     local_thumb: IMG_THUMB_RIVER,
     seconds: 540,
     credit: 'Phạn âm truyền thống · NghePhat.com',
+    chant_lyrics:
+      'Oṃ Ara Pa Ca Na Dhīḥ\n\nNguyện nương ánh sáng đại trí tuệ của Đức Văn Thù Sư Lợi Bồ Tát soi tỏ tâm thức, ghi nhớ kinh điển sâu sắc.',
   },
   {
     id: 52,
@@ -201,6 +226,36 @@ const FALLBACK_TRACKS: MusicTrack[] = [
     local_thumb: IMG_THUMB_FOREST,
     seconds: 1800,
     credit: 'Ban biên tập NghePhat.com',
+    chant_lyrics:
+      'Thở vào tâm tĩnh lặng\nThở ra miệng mỉm cười\nAn trú trong hiện tại\nGiây phút đẹp tuyệt vời.',
+  },
+];
+
+// --- TASTEFUL DHARMA MONETIZATION CARDS (REPLACING INTRUSIVE BOTTOM BANNER ADS) ---
+const DHARMA_GIFTS: DharmaAffiliateGift[] = [
+  {
+    id: 'may-nghe-kinh',
+    title: 'Đài Pháp Âm & Máy Nghe Kinh Chữ To Cho Cha Mẹ',
+    subtitle: 'Loa ấm rõ, pin 30 giờ, bấm phím số chọn ngay 200 bài Kinh & Nhạc Thiền',
+    tag: 'Quà Hiếu Đạo',
+    url: 'https://nghephat.com/thien-khuc',
+    thumb: IMG_THUMB_BUDDHA,
+  },
+  {
+    id: 'chuoi-hat-108',
+    title: 'Tràng Hạt Gỗ Trầm Hương Tự Nhiên 108 Hạt',
+    subtitle: 'Hương trầm dịu nhẹ định tâm khi tụng kinh, lần chuỗi và hành thiền mỗi ngày',
+    tag: 'Pháp Khí Trợ Duyên',
+    url: 'https://nghephat.com',
+    thumb: IMG_THUMB_CANDLE,
+  },
+  {
+    id: 'kinh-sach-chu-to',
+    title: 'Ấn Tống Kinh Sách Chữ To & Duy Trì Máy Chủ Nghe Phật',
+    subtitle: 'Gieo duyên lan tỏa Phật pháp miễn phí 100% không quảng cáo làm phiền người nghe',
+    tag: 'Hộ Trì Tam Bảo',
+    url: 'https://nghephat.com',
+    thumb: IMG_THUMB_LOTUS,
   },
 ];
 
@@ -235,6 +290,9 @@ const CHANT_MANTRAS = [
   'Om Mani Padme Hum',
   'Nam Mô Dược Sư Lưu Ly Quang Vương Phật',
 ];
+
+const HOI_HUONG_VERSES =
+  'Nguyện đem công đức này\nHướng về khắp tất cả\nĐệ tử và chúng sinh\nĐều trọn thành Phật đạo.\n\nNam Mô A Di Đà Phật (3 lần) 🙏';
 
 function formatDuration(sec: number): string {
   const s = Math.max(0, Math.floor(sec || 0));
@@ -272,13 +330,20 @@ export default function App() {
   const [books, setBooks] = useState<BookItem[]>([]);
   const [loadingCatalog, setLoadingCatalog] = useState<boolean>(true);
 
-  // Audio player state
+  // Elderly Accessibility Mode ("Chế Độ Chữ To Cho Người Cao Tuổi" — 1-Tap scale +25% fonts & buttons)
+  const [elderlyMode, setElderlyMode] = useState<boolean>(false);
+
+  // Pro Audio Player State
   const [currentTrack, setCurrentTrack] = useState<MusicTrack>(FALLBACK_TRACKS[0]);
   const [activeAudioUrl, setActiveAudioUrl] = useState<string>(FALLBACK_TRACKS[0].audio_url);
   const [activeAudioTitle, setActiveAudioTitle] = useState<string>(FALLBACK_TRACKS[0].title);
   const [activeAudioSub, setActiveAudioSub] = useState<string>(FALLBACK_TRACKS[0].subtitle || '432Hz · Tịnh Tâm · An Lạc');
   const [activeThumb, setActiveThumb] = useState<any>(IMG_THUMB_LOTUS);
-  const [loopList, setLoopList] = useState<boolean>(true);
+  const [repeatMode, setRepeatMode] = useState<'all' | 'one'>('all'); // Lặp 1 bài kinh suốt đêm hoặc chuyển bài
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(1.0); // 0.75x (chậm rõ), 0.9x, 1.0x, 1.15x, 1.25x
+  const [favorites, setFavorites] = useState<number[]>([67, 60]);
+  const [onlyFavorites, setOnlyFavorites] = useState<boolean>(false);
+  const [fullPlayerVisible, setFullPlayerVisible] = useState<boolean>(false);
   const [sleepMinutes, setSleepMinutes] = useState<number>(0);
   const [sleepRemainingSec, setSleepRemainingSec] = useState<number>(0);
 
@@ -287,14 +352,19 @@ export default function App() {
   const [musicSearchOpen, setMusicSearchOpen] = useState<boolean>(false);
   const [musicSearchQuery, setMusicSearchQuery] = useState<string>('');
 
-  // Library / Books & Reader state
+  // Library / Books & Reader state (Optimized for Scripture Readers & Seniors)
   const [bookSearch, setBookSearch] = useState<string>('');
   const [bookFilter, setBookFilter] = useState<'all' | 'truyen' | 'kinh' | 'audio'>('all');
   const [openBook, setOpenBook] = useState<{ id: number; title: string; author: string; summary: string } | null>(null);
   const [chapters, setChapters] = useState<ChapterItem[]>([]);
   const [activeChapterIdx, setActiveChapterIdx] = useState<number>(0);
   const [loadingBook, setLoadingBook] = useState<boolean>(false);
-  const [readerFontSize, setReaderFontSize] = useState<number>(20);
+  const [readerFontSize, setReaderFontSize] = useState<number>(21);
+  const [readerTheme, setReaderTheme] = useState<'emerald' | 'sepia' | 'night'>('sepia'); // Mặc định trang giấy kinh vàng ấm dịu mắt
+  const [autoScrollReader, setAutoScrollReader] = useState<boolean>(false);
+  const [bookmarkedBooks, setBookmarkedBooks] = useState<Record<number, number>>({});
+  const readerScrollRef = useRef<ScrollView | null>(null);
+  const readerScrollYRef = useRef<number>(0);
 
   // 108 Mala Beads & Wooden Fish Chanting state
   const [selectedMantraIdx, setSelectedMantraIdx] = useState<number>(0);
@@ -303,11 +373,15 @@ export default function App() {
   const [lifetimeChants, setLifetimeChants] = useState<number>(0);
   const [autoChant, setAutoChant] = useState<boolean>(false);
 
-  // Modals (Fasting Calendar & Track Actions)
+  // Modals (Fasting Calendar & Merit Dedication / Hồi Hướng Công Đức)
   const [fastingModalVisible, setFastingModalVisible] = useState<boolean>(false);
+  const [meritModalVisible, setMeritModalVisible] = useState<boolean>(false);
 
-  // Daily Dharma Quote (Default to Kệ 183 as shown on Home mockup)
+  // Daily Dharma Quote
   const [quoteIdx, setQuoteIdx] = useState<number>(0);
+
+  // Font scaler helper for Elderly Mode (+22% larger across the entire app)
+  const fs = (base: number) => Math.round(base * (elderlyMode ? 1.2 : 1));
 
   // Initialize background audio mode
   useEffect(() => {
@@ -321,19 +395,25 @@ export default function App() {
   const player = useAudioPlayer(activeAudioUrl);
   const status = useAudioPlayerStatus(player);
 
-  // Load persisted chanting merit & font size
+  // Load persisted user preferences (Elderly mode, favorites, bookmarks, chanting merit, font size)
   useEffect(() => {
     (async () => {
       try {
         const savedTotal = await SecureStore.getItemAsync('np_lifetime_chants');
         if (savedTotal) setLifetimeChants(parseInt(savedTotal, 10) || 0);
         const savedFont = await SecureStore.getItemAsync('np_font_size');
-        if (savedFont) setReaderFontSize(parseInt(savedFont, 10) || 20);
+        if (savedFont) setReaderFontSize(parseInt(savedFont, 10) || 21);
+        const savedElderly = await SecureStore.getItemAsync('np_elderly_mode');
+        if (savedElderly === '1') setElderlyMode(true);
+        const savedFavs = await SecureStore.getItemAsync('np_favorites');
+        if (savedFavs) setFavorites(JSON.parse(savedFavs));
+        const savedBookmarks = await SecureStore.getItemAsync('np_bookmarks');
+        if (savedBookmarks) setBookmarkedBooks(JSON.parse(savedBookmarks));
       } catch {}
     })();
   }, []);
 
-  // Fetch live catalog from https://nghephat.com/api/mobile-catalog and merge with local artwork
+  // Fetch live catalog from https://nghephat.com/api/mobile-catalog and merge with local artwork & lyrics
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -342,10 +422,15 @@ export default function App() {
         const data = await res.json();
         if (mounted && data && data.ok) {
           if (Array.isArray(data.music) && data.music.length > 0) {
-            const enriched: MusicTrack[] = data.music.map((m: MusicTrack, i: number) => ({
-              ...m,
-              local_thumb: getThumbForTrack(m, i),
-            }));
+            const enriched: MusicTrack[] = data.music.map((m: MusicTrack, i: number) => {
+              const fb = FALLBACK_TRACKS.find((f) => f.id === m.id || f.audio_url === m.audio_url);
+              return {
+                ...m,
+                subtitle: fb?.subtitle || '432Hz · Tịnh Tâm · An Lạc',
+                chant_lyrics: fb?.chant_lyrics || m.description,
+                local_thumb: getThumbForTrack(m, i),
+              };
+            });
             setTracks(enriched);
           }
           if (Array.isArray(data.books)) {
@@ -363,20 +448,23 @@ export default function App() {
     };
   }, []);
 
-  // Auto-advance to next track when current finishes
+  // Auto-advance or loop single sutra/mantra when track finishes
   useEffect(() => {
     if (status.didJustFinish) {
+      if (repeatMode === 'one') {
+        try {
+          player.seekTo(0);
+          player.play();
+        } catch {}
+        return;
+      }
       const idx = tracks.findIndex((t) => t.audio_url === activeAudioUrl);
       if (idx >= 0) {
-        const nextIdx = idx + 1;
-        if (nextIdx < tracks.length) {
-          playTrack(tracks[nextIdx], nextIdx);
-        } else if (loopList && tracks.length > 0) {
-          playTrack(tracks[0], 0);
-        }
+        const nextIdx = (idx + 1) % tracks.length;
+        if (tracks[nextIdx]) playTrack(tracks[nextIdx], nextIdx);
       }
     }
-  }, [status.didJustFinish]);
+  }, [status.didJustFinish, repeatMode]);
 
   // Sleep Timer countdown
   useEffect(() => {
@@ -405,6 +493,38 @@ export default function App() {
     return () => clearInterval(iv);
   }, [autoChant, beadCount, malaRounds, lifetimeChants]);
 
+  // Hands-free Auto-scroll Reader for chanting scriptures without touching the screen
+  useEffect(() => {
+    if (!autoScrollReader || !openBook) return;
+    const iv = setInterval(() => {
+      readerScrollYRef.current += 1.8;
+      readerScrollRef.current?.scrollTo({ y: readerScrollYRef.current, animated: false });
+    }, 55);
+    return () => clearInterval(iv);
+  }, [autoScrollReader, openBook]);
+
+  const toggleElderlyMode = () => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setElderlyMode((prev) => {
+      const next = !prev;
+      SecureStore.setItemAsync('np_elderly_mode', next ? '1' : '0').catch(() => {});
+      if (next && readerFontSize < 24) {
+        setReaderFontSize(25);
+        SecureStore.setItemAsync('np_font_size', '25').catch(() => {});
+      }
+      return next;
+    });
+  };
+
+  const toggleFavorite = (trackId: number) => {
+    Haptics.selectionAsync().catch(() => {});
+    setFavorites((prev) => {
+      const next = prev.includes(trackId) ? prev.filter((id) => id !== trackId) : [...prev, trackId];
+      SecureStore.setItemAsync('np_favorites', JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  };
+
   const playTrack = useCallback(
     (tr: MusicTrack, idx: number = 0) => {
       Haptics.selectionAsync().catch(() => {});
@@ -423,13 +543,42 @@ export default function App() {
         setActiveAudioUrl(tr.audio_url);
         setTimeout(() => {
           try {
+            if ((player as any).setPlaybackRate) {
+              (player as any).setPlaybackRate(playbackSpeed);
+            }
             player.play();
           } catch {}
         }, 240);
       }
     },
-    [activeAudioUrl, status.playing, player]
+    [activeAudioUrl, status.playing, player, playbackSpeed]
   );
+
+  // Seek +/- 15 seconds (Essential for scripture listeners & seniors)
+  const seekRelative = (deltaSec: number) => {
+    Haptics.selectionAsync().catch(() => {});
+    try {
+      const cur = status.currentTime || 0;
+      const dur = status.duration && status.duration > 0 ? status.duration : currentTrack?.seconds || 3600;
+      const target = Math.max(0, Math.min(dur - 1, cur + deltaSec));
+      player.seekTo(target);
+    } catch {}
+  };
+
+  // Cycle playback speed: 0.75x (Chậm rõ để tụng theo) -> 0.9x -> 1.0x -> 1.15x -> 1.25x
+  const cyclePlaybackSpeed = () => {
+    Haptics.selectionAsync().catch(() => {});
+    const speeds = [0.75, 0.9, 1.0, 1.15, 1.25];
+    const next = speeds[(speeds.indexOf(playbackSpeed) + 1) % speeds.length];
+    setPlaybackSpeed(next);
+    try {
+      if ((player as any).setPlaybackRate) {
+        (player as any).setPlaybackRate(next);
+      } else if ('playbackRate' in (player as any)) {
+        (player as any).playbackRate = next;
+      }
+    } catch {}
+  };
 
   const playPrevTrack = () => {
     Haptics.selectionAsync().catch(() => {});
@@ -486,7 +635,10 @@ export default function App() {
     Haptics.selectionAsync().catch(() => {});
     setOpenBook({ id: b.id, title: b.title, author: b.author, summary: b.summary });
     setLoadingBook(true);
-    setActiveChapterIdx(0);
+    setAutoScrollReader(false);
+    readerScrollYRef.current = 0;
+    const savedChap = bookmarkedBooks[b.id] || 0;
+    setActiveChapterIdx(savedChap);
     try {
       const res = await fetch(`https://nghephat.com/api/mobile-book?id=${b.id}`);
       const data = await res.json();
@@ -500,6 +652,18 @@ export default function App() {
     } finally {
       setLoadingBook(false);
     }
+  };
+
+  const selectChapterAndBookmark = (bookId: number, chapIdx: number) => {
+    Haptics.selectionAsync().catch(() => {});
+    setActiveChapterIdx(chapIdx);
+    readerScrollYRef.current = 0;
+    readerScrollRef.current?.scrollTo({ y: 0, animated: true });
+    setBookmarkedBooks((prev) => {
+      const next = { ...prev, [bookId]: chapIdx };
+      SecureStore.setItemAsync('np_bookmarks', JSON.stringify(next)).catch(() => {});
+      return next;
+    });
   };
 
   const tapWoodenFish = useCallback(() => {
@@ -520,8 +684,9 @@ export default function App() {
   }, []);
 
   const changeFontSize = (delta: number) => {
+    Haptics.selectionAsync().catch(() => {});
     setReaderFontSize((prev) => {
-      const next = Math.min(30, Math.max(15, prev + delta));
+      const next = Math.min(34, Math.max(16, prev + delta));
       SecureStore.setItemAsync('np_font_size', String(next)).catch(() => {});
       return next;
     });
@@ -529,6 +694,7 @@ export default function App() {
 
   // Filtered tracks for Music page
   const filteredTracks = tracks.filter((tr) => {
+    if (onlyFavorites && !favorites.includes(tr.id)) return false;
     if (!matchMusicCategory(tr, musicCat)) return false;
     if (musicSearchQuery.trim()) {
       const q = musicSearchQuery.toLowerCase().trim();
@@ -570,6 +736,14 @@ export default function App() {
 
   const topPad = Platform.OS === 'android' ? (RNStatusBar.currentHeight || 28) + 8 : 50;
 
+  // Reader paper theme colors (Sepia sutra paper, Emerald temple, Night black)
+  const paperPalette =
+    readerTheme === 'sepia'
+      ? { bg: '#f6ecd3', text: '#241c0e', title: '#5c3a08', border: '#e3cf9f', sub: '#695739' }
+      : readerTheme === 'night'
+      ? { bg: '#0c1410', text: '#dce8e1', title: '#f5d47a', border: '#20382c', sub: '#92ab9e' }
+      : { bg: '#163628', text: '#eef6f1', title: '#f5d47a', border: '#2e5744', sub: '#b6cec1' };
+
   return (
     <View style={[styles.container, { paddingTop: topPad }]}>
       <StatusBar style="light" />
@@ -579,18 +753,28 @@ export default function App() {
       {/* ===================================================================== */}
       {tab === 'home' && (
         <ScrollView contentContainerStyle={styles.homeScroll} showsVerticalScrollIndicator={false}>
-          {/* Top Brand Header */}
+          {/* Top Brand Header + Elderly Mode 1-Tap Button */}
           <View style={styles.homeHeader}>
             <View style={styles.homeBrandLeft}>
               <View style={styles.avatarRing}>
                 <Image source={IMG_LOTUS_AVATAR} style={styles.avatarImg} />
               </View>
               <View>
-                <Text style={styles.homeBrandTitle}>Nghe Phật</Text>
-                <Text style={styles.homeBrandSub}>Kinh điển · Thiền khúc · Truyện Phật</Text>
+                <Text style={[styles.homeBrandTitle, { fontSize: fs(24) }]}>Nghe Phật</Text>
+                <Text style={[styles.homeBrandSub, { fontSize: fs(12) }]}>
+                  Kinh điển · Thiền khúc · Truyện Phật
+                </Text>
               </View>
             </View>
             <View style={styles.homeHeaderBtns}>
+              <TouchableOpacity
+                style={[styles.elderlyTogglePill, elderlyMode && styles.elderlyTogglePillActive]}
+                onPress={toggleElderlyMode}
+              >
+                <Text style={[styles.elderlyToggleText, elderlyMode && styles.elderlyToggleTextActive]}>
+                  {elderlyMode ? '👓 Chữ To: BẬT' : '👓 Chữ To'}
+                </Text>
+              </TouchableOpacity>
               <TouchableOpacity
                 style={styles.circleIconBtn}
                 onPress={() => {
@@ -600,15 +784,6 @@ export default function App() {
                 }}
               >
                 <Ionicons name="search" size={20} color="#e7f3ec" />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.circleIconBtn}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  setTab('profile');
-                }}
-              >
-                <Ionicons name="settings-outline" size={20} color="#e7f3ec" />
               </TouchableOpacity>
             </View>
           </View>
@@ -621,20 +796,39 @@ export default function App() {
               imageStyle={styles.heroBgImage}
             >
               <View style={styles.heroOverlay}>
-                <View style={styles.nowPlayingPill}>
-                  <Text style={styles.nowPlayingPillText}>
-                    {status.playing ? 'Đang nghe' : 'Thiền khúc nổi bật'}
-                  </Text>
+                <View style={styles.heroTopBadgesRow}>
+                  <View style={styles.nowPlayingPill}>
+                    <Text style={styles.nowPlayingPillText}>
+                      {status.playing ? 'Đang nghe' : 'Thiền khúc nổi bật'}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.openFullPlayerPill}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setFullPlayerVisible(true);
+                    }}
+                  >
+                    <Ionicons name="musical-notes" size={13} color="#f5d47a" />
+                    <Text style={styles.openFullPlayerPillText}>Lời Kinh &amp; Tua Nhạc</Text>
+                  </TouchableOpacity>
                 </View>
 
-                <Text style={styles.heroSerifTitle} numberOfLines={2}>
-                  {activeAudioTitle.includes('&')
-                    ? activeAudioTitle.replace(' (Bản Dài 1 Giờ — Tâm Bình Bách Bệnh Tiêu)', '')
-                    : 'Chú Đại Bi\nPhạn Ngữ & Thiền Khúc'}
-                </Text>
-                <Text style={styles.heroSubtitleText}>{activeAudioSub}</Text>
+                <TouchableOpacity
+                  activeOpacity={0.9}
+                  onPress={() => setFullPlayerVisible(true)}
+                >
+                  <Text style={[styles.heroSerifTitle, { fontSize: fs(21) }]} numberOfLines={2}>
+                    {activeAudioTitle.includes('&')
+                      ? activeAudioTitle.replace(' (Bản Dài 1 Giờ — Tâm Bình Bách Bệnh Tiêu)', '')
+                      : 'Chú Đại Bi\nPhạn Ngữ & Thiền Khúc'}
+                  </Text>
+                  <Text style={[styles.heroSubtitleText, { fontSize: fs(12.5) }]}>
+                    {activeAudioSub}
+                  </Text>
+                </TouchableOpacity>
 
-                {/* Gold Play/Pause + Time + Progress Bar + 3-Dots */}
+                {/* Gold Play/Pause + Time + Progress Bar + Pro Controls */}
                 <View style={styles.heroPlayerRow}>
                   <TouchableOpacity
                     style={styles.heroGoldPlayBtn}
@@ -670,7 +864,7 @@ export default function App() {
 
                   <TouchableOpacity
                     style={styles.heroMoreBtn}
-                    onPress={() => shareTrack(currentTrack)}
+                    onPress={() => setFullPlayerVisible(true)}
                   >
                     <Ionicons name="ellipsis-vertical" size={18} color="#eef6f0" />
                   </TouchableOpacity>
@@ -690,7 +884,7 @@ export default function App() {
               activeOpacity={0.85}
             >
               <Ionicons name="headset-outline" size={28} color="#162c21" />
-              <Text style={styles.quickTileTextDark}>Thiền khúc</Text>
+              <Text style={[styles.quickTileTextDark, { fontSize: fs(13) }]}>Thiền khúc</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -703,7 +897,7 @@ export default function App() {
               activeOpacity={0.85}
             >
               <Ionicons name="book-outline" size={27} color="#e5f2ea" />
-              <Text style={styles.quickTileTextLight}>Kinh điển</Text>
+              <Text style={[styles.quickTileTextLight, { fontSize: fs(12.5) }]}>Kinh điển</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -716,7 +910,7 @@ export default function App() {
               activeOpacity={0.85}
             >
               <Ionicons name="layers-outline" size={27} color="#e5f2ea" />
-              <Text style={styles.quickTileTextLight}>Truyện Phật</Text>
+              <Text style={[styles.quickTileTextLight, { fontSize: fs(12.5) }]}>Truyện Phật</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -728,7 +922,9 @@ export default function App() {
               activeOpacity={0.85}
             >
               <MaterialCommunityIcons name="necklace" size={27} color="#f3d47c" />
-              <Text style={styles.quickTileTextLight}>Tụng niệm{'\n'}108</Text>
+              <Text style={[styles.quickTileTextLight, { fontSize: fs(12.5) }]}>
+                Tụng niệm{'\n'}108
+              </Text>
             </TouchableOpacity>
           </View>
 
@@ -744,10 +940,10 @@ export default function App() {
             <View style={styles.quoteRow}>
               <Text style={styles.bigQuoteMark}>“</Text>
               <View style={{ flex: 1 }}>
-                <Text style={styles.homeQuoteVerse}>
+                <Text style={[styles.homeQuoteVerse, { fontSize: fs(14), lineHeight: fs(21) }]}>
                   “{DHARMA_QUOTES[quoteIdx].verse}”
                 </Text>
-                <Text style={styles.homeQuoteSource}>
+                <Text style={[styles.homeQuoteSource, { fontSize: fs(12.5) }]}>
                   — {DHARMA_QUOTES[quoteIdx].source}
                 </Text>
               </View>
@@ -761,7 +957,7 @@ export default function App() {
                 <View style={styles.smallGoldPlayCircle}>
                   <Ionicons name="play" size={12} color="#152b20" />
                 </View>
-                <Text style={styles.listenNextHeading}>Nghe tiếp</Text>
+                <Text style={[styles.listenNextHeading, { fontSize: fs(17.5) }]}>Nghe tiếp</Text>
               </View>
               <TouchableOpacity
                 style={styles.seeAllBtn}
@@ -770,7 +966,7 @@ export default function App() {
                   setTab('music');
                 }}
               >
-                <Text style={styles.seeAllText}>Xem tất cả</Text>
+                <Text style={[styles.seeAllText, { fontSize: fs(13) }]}>Xem tất cả</Text>
                 <Ionicons name="chevron-forward" size={15} color="#c8ddd1" />
               </TouchableOpacity>
             </View>
@@ -808,7 +1004,10 @@ export default function App() {
                       <Text style={styles.durationBadgeText}>{item.dur}</Text>
                     </View>
                   </View>
-                  <Text style={styles.listenNextItemTitle} numberOfLines={2}>
+                  <Text
+                    style={[styles.listenNextItemTitle, { fontSize: fs(12.5), lineHeight: fs(17) }]}
+                    numberOfLines={2}
+                  >
                     {item.shortTitle}
                   </Text>
                 </TouchableOpacity>
@@ -830,7 +1029,9 @@ export default function App() {
                 <Ionicons name="calendar" size={24} color="#f5d47a" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.utilityCardTitle}>Lịch Trai Giới{'\n'}&amp; Ngày Chay</Text>
+                <Text style={[styles.utilityCardTitle, { fontSize: fs(13.5) }]}>
+                  Lịch Trai Giới{'\n'}&amp; Ngày Chay
+                </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#9ab6a7" />
             </TouchableOpacity>
@@ -844,8 +1045,8 @@ export default function App() {
                 <Ionicons name="moon" size={24} color="#f5d47a" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.utilityCardTitle}>Hẹn giờ ngủ</Text>
-                <Text style={styles.utilityCardSub}>
+                <Text style={[styles.utilityCardTitle, { fontSize: fs(13.5) }]}>Hẹn giờ ngủ</Text>
+                <Text style={[styles.utilityCardSub, { fontSize: fs(11.5) }]}>
                   {sleepRemainingSec > 0
                     ? `Tắt sau ${formatDuration(sleepRemainingSec)}`
                     : 'Tự động dừng'}
@@ -858,11 +1059,11 @@ export default function App() {
       )}
 
       {/* ===================================================================== */}
-      {/* SCREEN 2: THIỀN KHÚC (MUSIC LIST — EXACT MATCH TO MOCKUP 1)           */}
+      {/* SCREEN 2: THIỀN KHÚC (PRO MUSIC CHANNEL — EXACT MATCH TO MOCKUP 1)    */}
       {/* ===================================================================== */}
       {tab === 'music' && (
         <View style={{ flex: 1 }}>
-          {/* Top Navigation Bar: < | Thiền khúc | Search | Filter */}
+          {/* Top Navigation Bar: < | Thiền khúc | Elderly A+ | Search | Filter */}
           <View style={styles.pageTopBar}>
             <View style={styles.pageTopLeft}>
               <TouchableOpacity
@@ -874,9 +1075,17 @@ export default function App() {
               >
                 <Ionicons name="chevron-back" size={24} color="#eef7f2" />
               </TouchableOpacity>
-              <Text style={styles.pageTopTitle}>Thiền khúc</Text>
+              <Text style={[styles.pageTopTitle, { fontSize: fs(21) }]}>Thiền khúc</Text>
             </View>
             <View style={styles.pageTopRight}>
+              <TouchableOpacity
+                style={[styles.elderlyTogglePill, elderlyMode && styles.elderlyTogglePillActive]}
+                onPress={toggleElderlyMode}
+              >
+                <Text style={[styles.elderlyToggleText, elderlyMode && styles.elderlyToggleTextActive]}>
+                  {elderlyMode ? 'A+ To' : 'A+'}
+                </Text>
+              </TouchableOpacity>
               <TouchableOpacity
                 style={styles.topIconSimple}
                 onPress={() => setMusicSearchOpen(!musicSearchOpen)}
@@ -887,16 +1096,14 @@ export default function App() {
                 style={styles.circleFilterBtn}
                 onPress={() => {
                   Haptics.selectionAsync().catch(() => {});
-                  const order: Array<'all' | 'than_chu' | 'tung_niem' | 'nhac_thien'> = [
-                    'all',
-                    'than_chu',
-                    'tung_niem',
-                    'nhac_thien',
-                  ];
-                  setMusicCat(order[(order.indexOf(musicCat) + 1) % order.length]);
+                  setOnlyFavorites(!onlyFavorites);
                 }}
               >
-                <Feather name="filter" size={18} color="#e7f3ec" />
+                <Ionicons
+                  name={onlyFavorites ? 'heart' : 'options-outline'}
+                  size={18}
+                  color={onlyFavorites ? '#f5d47a' : '#e7f3ec'}
+                />
               </TouchableOpacity>
             </View>
           </View>
@@ -905,7 +1112,7 @@ export default function App() {
             <View style={styles.inlineSearchWrap}>
               <Ionicons name="search" size={18} color="#8fa89b" />
               <TextInput
-                style={styles.inlineSearchInput}
+                style={[styles.inlineSearchInput, { fontSize: fs(14) }]}
                 placeholder="Tìm Chú Đại Bi, Lục Tự Đại Minh, Bát Nhã, Dược Sư..."
                 placeholderTextColor="#7a9487"
                 value={musicSearchQuery}
@@ -920,32 +1127,99 @@ export default function App() {
             </View>
           )}
 
-          {/* Filter Pills Row: Tất cả (108) | Thần chú | Tụng niệm | Nhạc thiền */}
+          {/* Filter Pills Row: Tất cả (108) | Thần chú | Tụng niệm | Nhạc thiền | Yêu thích */}
           <View style={styles.pillsRowWrap}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsScrollContent}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.pillsScrollContent}
+            >
               {[
                 { key: 'all', label: `Tất cả (${tracks.length >= 16 ? '108' : tracks.length})` },
                 { key: 'than_chu', label: 'Thần chú' },
                 { key: 'tung_niem', label: 'Tụng niệm' },
                 { key: 'nhac_thien', label: 'Nhạc thiền' },
               ].map((p) => {
-                const active = musicCat === p.key;
+                const active = musicCat === p.key && !onlyFavorites;
                 return (
                   <TouchableOpacity
                     key={p.key}
                     style={[styles.filterPill, active && styles.filterPillGold]}
                     onPress={() => {
                       Haptics.selectionAsync().catch(() => {});
+                      setOnlyFavorites(false);
                       setMusicCat(p.key as any);
                     }}
                   >
-                    <Text style={[styles.filterPillText, active && styles.filterPillTextGold]}>
+                    <Text
+                      style={[
+                        styles.filterPillText,
+                        { fontSize: fs(13.5) },
+                        active && styles.filterPillTextGold,
+                      ]}
+                    >
                       {p.label}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
+
+              <TouchableOpacity
+                style={[styles.filterPill, onlyFavorites && styles.filterPillGold]}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setOnlyFavorites(!onlyFavorites);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.filterPillText,
+                    { fontSize: fs(13.5) },
+                    onlyFavorites && styles.filterPillTextGold,
+                  ]}
+                >
+                  ♥ Yêu thích ({favorites.length})
+                </Text>
+              </TouchableOpacity>
             </ScrollView>
+          </View>
+
+          {/* Pro Audio Channel Quick Controls Strip (Speed, Repeat 1 / All, Sleep Timer, Lyrics) */}
+          <View style={styles.proStripRow}>
+            <TouchableOpacity style={styles.proChip} onPress={cyclePlaybackSpeed}>
+              <Ionicons name="speedometer-outline" size={15} color="#f5d47a" />
+              <Text style={[styles.proChipText, { fontSize: fs(12) }]}>Tốc độ {playbackSpeed}x</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.proChip}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                setRepeatMode(repeatMode === 'all' ? 'one' : 'all');
+              }}
+            >
+              <Ionicons name="repeat" size={15} color="#f5d47a" />
+              <Text style={[styles.proChipText, { fontSize: fs(12) }]}>
+                {repeatMode === 'one' ? 'Lặp 1 bài' : 'Lặp tất cả'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.proChip} onPress={cycleSleepTimer}>
+              <Ionicons name="moon-outline" size={15} color="#f5d47a" />
+              <Text style={[styles.proChipText, { fontSize: fs(12) }]}>
+                {sleepRemainingSec > 0 ? formatDuration(sleepRemainingSec) : 'Hẹn giờ'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.proChip, { borderColor: '#f5d47a' }]}
+              onPress={() => setFullPlayerVisible(true)}
+            >
+              <Ionicons name="document-text-outline" size={15} color="#f5d47a" />
+              <Text style={[styles.proChipText, { fontSize: fs(12), color: '#f5d47a' }]}>
+                Lời tụng
+              </Text>
+            </TouchableOpacity>
           </View>
 
           {/* Track Cards List (Active track highlighted in warm cream #F5E8C7!) */}
@@ -953,6 +1227,7 @@ export default function App() {
             {filteredTracks.map((tr, idx) => {
               const isCurrent = activeAudioUrl === tr.audio_url;
               const isPlaying = isCurrent && status.playing;
+              const isFav = favorites.includes(tr.id);
               const thumb = getThumbForTrack(tr, idx);
 
               if (isCurrent) {
@@ -975,11 +1250,14 @@ export default function App() {
                     <Image source={thumb} style={styles.trackThumbCream} />
 
                     <View style={styles.trackInfoCream}>
-                      <Text style={styles.trackTitleCream} numberOfLines={2}>
+                      <Text
+                        style={[styles.trackTitleCream, { fontSize: fs(15.5), lineHeight: fs(21) }]}
+                        numberOfLines={2}
+                      >
                         {tr.title.replace(' (Bản Dài 1 Giờ — Tâm Bình Bách Bệnh Tiêu)', '')}
                       </Text>
-                      <Text style={styles.trackTimeCream}>
-                        {formatDuration(currentSec)} / {formatDuration(totalSec)}
+                      <Text style={[styles.trackTimeCream, { fontSize: fs(12.5) }]}>
+                        {formatDuration(currentSec)} / {formatDuration(totalSec)} · {playbackSpeed}x
                       </Text>
                       <View style={styles.creamProgressTrack}>
                         <View
@@ -999,7 +1277,7 @@ export default function App() {
 
                     <TouchableOpacity
                       style={styles.cardMoreBtn}
-                      onPress={() => shareTrack(tr)}
+                      onPress={() => setFullPlayerVisible(true)}
                     >
                       <Ionicons name="ellipsis-vertical" size={18} color="#283618" />
                     </TouchableOpacity>
@@ -1022,17 +1300,26 @@ export default function App() {
                   <Image source={thumb} style={styles.trackThumbEmerald} />
 
                   <View style={styles.trackInfoEmerald}>
-                    <Text style={styles.trackTitleEmerald} numberOfLines={2}>
+                    <Text
+                      style={[styles.trackTitleEmerald, { fontSize: fs(15), lineHeight: fs(20) }]}
+                      numberOfLines={2}
+                    >
                       {tr.title}
                     </Text>
-                    <Text style={styles.trackDurEmerald}>{formatDuration(tr.seconds)}</Text>
+                    <Text style={[styles.trackDurEmerald, { fontSize: fs(13) }]}>
+                      {formatDuration(tr.seconds)}
+                    </Text>
                   </View>
 
                   <TouchableOpacity
                     style={styles.cardMoreBtn}
-                    onPress={() => shareTrack(tr)}
+                    onPress={() => toggleFavorite(tr.id)}
                   >
-                    <Ionicons name="ellipsis-vertical" size={18} color="#bdd3c7" />
+                    <Ionicons
+                      name={isFav ? 'heart' : 'ellipsis-vertical'}
+                      size={18}
+                      color={isFav ? '#f5d47a' : '#bdd3c7'}
+                    />
                   </TouchableOpacity>
                 </TouchableOpacity>
               );
@@ -1042,26 +1329,31 @@ export default function App() {
       )}
 
       {/* ===================================================================== */}
-      {/* SCREEN 3: THƯ VIỆN (KINH ĐIỂN & TRUYỆN PHẬT + CHỮ TO READER)          */}
+      {/* SCREEN 3: THƯ VIỆN (KINH ĐIỂN & TRUYỆN PHẬT + SÁCH KINH CHUYÊN NGHIỆP) */}
       {/* ===================================================================== */}
       {tab === 'library' && !openBook && (
         <View style={{ flex: 1 }}>
           <View style={styles.pageTopBar}>
             <View style={styles.pageTopLeft}>
-              <TouchableOpacity
-                style={styles.backArrowBtn}
-                onPress={() => setTab('home')}
-              >
+              <TouchableOpacity style={styles.backArrowBtn} onPress={() => setTab('home')}>
                 <Ionicons name="chevron-back" size={24} color="#eef7f2" />
               </TouchableOpacity>
-              <Text style={styles.pageTopTitle}>Thư viện Kinh &amp; Truyện</Text>
+              <Text style={[styles.pageTopTitle, { fontSize: fs(20) }]}>Thư viện Kinh &amp; Truyện</Text>
             </View>
+            <TouchableOpacity
+              style={[styles.elderlyTogglePill, elderlyMode && styles.elderlyTogglePillActive]}
+              onPress={toggleElderlyMode}
+            >
+              <Text style={[styles.elderlyToggleText, elderlyMode && styles.elderlyToggleTextActive]}>
+                {elderlyMode ? '👓 Chữ To: BẬT' : '👓 Chữ To'}
+              </Text>
+            </TouchableOpacity>
           </View>
 
           <View style={styles.inlineSearchWrap}>
             <Ionicons name="search" size={18} color="#8fa89b" />
             <TextInput
-              style={styles.inlineSearchInput}
+              style={[styles.inlineSearchInput, { fontSize: fs(14) }]}
               placeholder="Tìm Kinh Pháp Cú, Địa Tạng, Truyện Nhân Quả..."
               placeholderTextColor="#7a9487"
               value={bookSearch}
@@ -1075,7 +1367,11 @@ export default function App() {
           </View>
 
           <View style={styles.pillsRowWrap}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsScrollContent}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.pillsScrollContent}
+            >
               {[
                 { key: 'all', label: `Tất cả (${books.length || 8})` },
                 { key: 'kinh', label: 'Kinh điển' },
@@ -1089,7 +1385,13 @@ export default function App() {
                     style={[styles.filterPill, active && styles.filterPillGold]}
                     onPress={() => setBookFilter(f.key as any)}
                   >
-                    <Text style={[styles.filterPillText, active && styles.filterPillTextGold]}>
+                    <Text
+                      style={[
+                        styles.filterPillText,
+                        { fontSize: fs(13.5) },
+                        active && styles.filterPillTextGold,
+                      ]}
+                    >
                       {f.label}
                     </Text>
                   </TouchableOpacity>
@@ -1105,45 +1407,98 @@ export default function App() {
             </View>
           ) : (
             <ScrollView contentContainerStyle={styles.musicListScroll} showsVerticalScrollIndicator={false}>
-              {filteredBooks.map((b, idx) => (
-                <TouchableOpacity
-                  key={b.id}
-                  style={styles.trackCardEmerald}
-                  onPress={() => openBookReader(b)}
-                  activeOpacity={0.85}
-                >
-                  <Image
-                    source={LOCAL_THUMBS[(idx + 3) % LOCAL_THUMBS.length]}
-                    style={styles.trackThumbEmerald}
-                  />
-                  <View style={styles.trackInfoEmerald}>
-                    <Text style={styles.bookCategoryTag}>
-                      {b.category} · {b.chapter_count} chương
-                    </Text>
-                    <Text style={styles.trackTitleEmerald} numberOfLines={2}>
-                      {b.title}
-                    </Text>
-                    <Text style={styles.trackDurEmerald} numberOfLines={1}>
-                      {b.author}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color="#f5d47a" />
-                </TouchableOpacity>
-              ))}
+              {filteredBooks.map((b, idx) => {
+                const savedChapIdx = bookmarkedBooks[b.id];
+                return (
+                  <TouchableOpacity
+                    key={b.id}
+                    style={styles.trackCardEmerald}
+                    onPress={() => openBookReader(b)}
+                    activeOpacity={0.85}
+                  >
+                    <Image
+                      source={LOCAL_THUMBS[(idx + 3) % LOCAL_THUMBS.length]}
+                      style={styles.trackThumbEmerald}
+                    />
+                    <View style={styles.trackInfoEmerald}>
+                      <Text style={[styles.bookCategoryTag, { fontSize: fs(11.5) }]}>
+                        {b.category} · {b.chapter_count} chương
+                        {savedChapIdx !== undefined ? ` · Đang đọc Ch.${savedChapIdx + 1}` : ''}
+                      </Text>
+                      <Text
+                        style={[styles.trackTitleEmerald, { fontSize: fs(15), lineHeight: fs(21) }]}
+                        numberOfLines={2}
+                      >
+                        {b.title}
+                      </Text>
+                      <Text style={[styles.trackDurEmerald, { fontSize: fs(13) }]} numberOfLines={1}>
+                        {b.author}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={20} color="#f5d47a" />
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
           )}
         </View>
       )}
 
-      {/* BOOK READER VIEW */}
+      {/* BOOK READER VIEW (Optimized for Scripture Readers & Seniors: Paper Sepia, Auto-Scroll, Big Fonts) */}
       {tab === 'library' && openBook && (
         <View style={{ flex: 1 }}>
           <View style={styles.pageTopBar}>
-            <TouchableOpacity style={styles.pageTopLeft} onPress={() => setOpenBook(null)}>
+            <TouchableOpacity
+              style={styles.pageTopLeft}
+              onPress={() => {
+                setAutoScrollReader(false);
+                setOpenBook(null);
+              }}
+            >
               <Ionicons name="chevron-back" size={24} color="#f5d47a" />
-              <Text style={[styles.pageTopTitle, { fontSize: 18 }]}>Quay lại Thư viện</Text>
+              <Text style={[styles.pageTopTitle, { fontSize: fs(17) }]}>Thư viện</Text>
             </TouchableOpacity>
+
+            {/* Reader Toolbar: Paper Theme + Auto-Scroll + A- / A+ */}
             <View style={styles.fontControls}>
+              <TouchableOpacity
+                style={[
+                  styles.fontBtn,
+                  readerTheme === 'sepia' && { backgroundColor: '#f5e8c7', borderColor: '#f5d47a' },
+                ]}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  const order: Array<'sepia' | 'emerald' | 'night'> = ['sepia', 'emerald', 'night'];
+                  setReaderTheme(order[(order.indexOf(readerTheme) + 1) % order.length]);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.fontBtnText,
+                    readerTheme === 'sepia' && { color: '#2b200e' },
+                  ]}
+                >
+                  {readerTheme === 'sepia' ? '📜 Giấy Kinh' : readerTheme === 'emerald' ? '🌿 Ngọc' : '🌙 Đêm'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.fontBtn, autoScrollReader && styles.filterPillGold]}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setAutoScrollReader(!autoScrollReader);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.fontBtnText,
+                    autoScrollReader && { color: '#152b20' },
+                  ]}
+                >
+                  {autoScrollReader ? '⏸ Dừng cuộn' : '⏬ Tự cuộn'}
+                </Text>
+              </TouchableOpacity>
+
               <TouchableOpacity style={styles.fontBtn} onPress={() => changeFontSize(-2)}>
                 <Text style={styles.fontBtnText}>A−</Text>
               </TouchableOpacity>
@@ -1156,12 +1511,22 @@ export default function App() {
           {loadingBook ? (
             <View style={styles.centerBox}>
               <ActivityIndicator size="large" color="#f5d47a" />
-              <Text style={styles.mutedText}>Đang mở kinh văn...</Text>
+              <Text style={styles.mutedText}>Đang mở trang kinh chữ to...</Text>
             </View>
           ) : (
-            <ScrollView contentContainerStyle={styles.musicListScroll} showsVerticalScrollIndicator={false}>
-              <Text style={styles.readerBookTitle}>{openBook.title}</Text>
-              <Text style={styles.readerBookAuthor}>{openBook.author}</Text>
+            <ScrollView
+              ref={readerScrollRef}
+              onScroll={(e) => {
+                readerScrollYRef.current = e.nativeEvent.contentOffset.y;
+              }}
+              scrollEventThrottle={32}
+              contentContainerStyle={styles.musicListScroll}
+              showsVerticalScrollIndicator={false}
+            >
+              <Text style={[styles.readerBookTitle, { fontSize: fs(22) }]}>{openBook.title}</Text>
+              <Text style={[styles.readerBookAuthor, { fontSize: fs(13.5) }]}>
+                {openBook.author} · Đã lưu dấu trang tự động
+              </Text>
 
               {chapters.length > 1 && (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 12 }}>
@@ -1169,11 +1534,12 @@ export default function App() {
                     <TouchableOpacity
                       key={ch.id}
                       style={[styles.filterPill, activeChapterIdx === idx && styles.filterPillGold]}
-                      onPress={() => setActiveChapterIdx(idx)}
+                      onPress={() => selectChapterAndBookmark(openBook.id, idx)}
                     >
                       <Text
                         style={[
                           styles.filterPillText,
+                          { fontSize: fs(13.5) },
                           activeChapterIdx === idx && styles.filterPillTextGold,
                         ]}
                       >
@@ -1185,8 +1551,21 @@ export default function App() {
               )}
 
               {chapters[activeChapterIdx] ? (
-                <View style={styles.readerContentCard}>
-                  <Text style={styles.chapterHeading}>{chapters[activeChapterIdx].title}</Text>
+                <View
+                  style={[
+                    styles.readerContentCard,
+                    { backgroundColor: paperPalette.bg, borderColor: paperPalette.border },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.chapterHeading,
+                      { color: paperPalette.title, fontSize: fs(19) },
+                    ]}
+                  >
+                    {chapters[activeChapterIdx].title}
+                  </Text>
+
                   {!!chapters[activeChapterIdx].audio_url && (
                     <TouchableOpacity
                       style={styles.listenChapterBtn}
@@ -1204,40 +1583,62 @@ export default function App() {
                             ? 'pause-circle'
                             : 'play-circle'
                         }
-                        size={24}
+                        size={26}
                         color="#152b20"
                       />
-                      <Text style={styles.listenChapterBtnText}>
+                      <Text style={[styles.listenChapterBtnText, { fontSize: fs(14.5) }]}>
                         {activeAudioUrl === chapters[activeChapterIdx].audio_url && status.playing
-                          ? 'Đang phát giọng đọc chương này'
-                          : 'Nghe giọng đọc chương này'}
+                          ? 'Đang phát giọng đọc (Vừa nghe vừa dò chữ)'
+                          : 'Bấm nghe giọng đọc chương kinh này'}
                       </Text>
                     </TouchableOpacity>
                   )}
+
                   <Text
                     style={[
                       styles.readerParagraph,
-                      { fontSize: readerFontSize, lineHeight: readerFontSize * 1.68 },
+                      {
+                        color: paperPalette.text,
+                        fontSize: fs(readerFontSize),
+                        lineHeight: fs(readerFontSize) * 1.72,
+                      },
                     ]}
                   >
                     {chapters[activeChapterIdx].content}
                   </Text>
 
+                  {/* End-of-chapter Merit Dedication Button */}
+                  <TouchableOpacity
+                    style={styles.dedicateMeritBanner}
+                    onPress={() => {
+                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                      setMeritModalVisible(true);
+                    }}
+                  >
+                    <Text style={[styles.dedicateMeritBannerTitle, { fontSize: fs(14.5) }]}>
+                      🙏 Hồi Hướng Công Đức Sau Khi Đọc Kinh
+                    </Text>
+                  </TouchableOpacity>
+
                   <View style={styles.chapterNavRow}>
                     {activeChapterIdx > 0 && (
                       <TouchableOpacity
                         style={styles.chapterNavBtn}
-                        onPress={() => setActiveChapterIdx(activeChapterIdx - 1)}
+                        onPress={() => selectChapterAndBookmark(openBook.id, activeChapterIdx - 1)}
                       >
-                        <Text style={styles.chapterNavText}>← Chương trước</Text>
+                        <Text style={[styles.chapterNavText, { fontSize: fs(14) }]}>
+                          ← Chương trước
+                        </Text>
                       </TouchableOpacity>
                     )}
                     {activeChapterIdx < chapters.length - 1 && (
                       <TouchableOpacity
                         style={styles.chapterNavBtn}
-                        onPress={() => setActiveChapterIdx(activeChapterIdx + 1)}
+                        onPress={() => selectChapterAndBookmark(openBook.id, activeChapterIdx + 1)}
                       >
-                        <Text style={styles.chapterNavText}>Chương tiếp →</Text>
+                        <Text style={[styles.chapterNavText, { fontSize: fs(14) }]}>
+                          Chương tiếp →
+                        </Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -1251,7 +1652,7 @@ export default function App() {
       )}
 
       {/* ===================================================================== */}
-      {/* SCREEN 4: TU TẬP (TRÀNG HẠT 108 & MÕ GỖ TỊNH TÂM)                     */}
+      {/* SCREEN 4: TU TẬP (TRÀNG HẠT 108, MÕ GỖ & HỒI HƯỚNG CÔNG ĐỨC)           */}
       {/* ===================================================================== */}
       {tab === 'practice' && (
         <View style={{ flex: 1 }}>
@@ -1260,14 +1661,22 @@ export default function App() {
               <TouchableOpacity style={styles.backArrowBtn} onPress={() => setTab('home')}>
                 <Ionicons name="chevron-back" size={24} color="#eef7f2" />
               </TouchableOpacity>
-              <Text style={styles.pageTopTitle}>Tu tập &amp; Tụng niệm 108</Text>
+              <Text style={[styles.pageTopTitle, { fontSize: fs(20) }]}>Tu tập &amp; Tụng niệm 108</Text>
             </View>
+            <TouchableOpacity
+              style={styles.openFullPlayerPill}
+              onPress={() => setMeritModalVisible(true)}
+            >
+              <Text style={styles.openFullPlayerPillText}>🙏 Hồi hướng</Text>
+            </TouchableOpacity>
           </View>
 
           <ScrollView contentContainerStyle={styles.musicListScroll} showsVerticalScrollIndicator={false}>
             <View style={styles.chantCard}>
               <Text style={styles.chantEyebrow}>TRÀNG HẠT 108 &amp; MÕ GỖ CHÁNH NIỆM</Text>
-              <Text style={styles.chantMantraTitle}>{CHANT_MANTRAS[selectedMantraIdx]}</Text>
+              <Text style={[styles.chantMantraTitle, { fontSize: fs(21) }]}>
+                {CHANT_MANTRAS[selectedMantraIdx]}
+              </Text>
 
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 12 }}>
                 {CHANT_MANTRAS.map((m, idx) => (
@@ -1279,6 +1688,7 @@ export default function App() {
                     <Text
                       style={[
                         styles.filterPillText,
+                        { fontSize: fs(13.5) },
                         selectedMantraIdx === idx && styles.filterPillTextGold,
                       ]}
                     >
@@ -1290,16 +1700,16 @@ export default function App() {
 
               <View style={styles.statsRow}>
                 <View style={styles.statBox}>
-                  <Text style={styles.statNumber}>{beadCount} / 108</Text>
-                  <Text style={styles.statLabel}>Chuỗi hiện tại</Text>
+                  <Text style={[styles.statNumber, { fontSize: fs(18) }]}>{beadCount} / 108</Text>
+                  <Text style={[styles.statLabel, { fontSize: fs(11.5) }]}>Chuỗi hiện tại</Text>
                 </View>
                 <View style={styles.statBox}>
-                  <Text style={styles.statNumber}>{malaRounds}</Text>
-                  <Text style={styles.statLabel}>Tràng hoàn mãn</Text>
+                  <Text style={[styles.statNumber, { fontSize: fs(18) }]}>{malaRounds}</Text>
+                  <Text style={[styles.statLabel, { fontSize: fs(11.5) }]}>Tràng hoàn mãn</Text>
                 </View>
                 <View style={styles.statBox}>
-                  <Text style={styles.statNumber}>{lifetimeChants}</Text>
-                  <Text style={styles.statLabel}>Tổng tích lũy</Text>
+                  <Text style={[styles.statNumber, { fontSize: fs(18) }]}>{lifetimeChants}</Text>
+                  <Text style={[styles.statLabel, { fontSize: fs(11.5) }]}>Tổng tích lũy</Text>
                 </View>
               </View>
 
@@ -1308,9 +1718,13 @@ export default function App() {
                 onPress={tapWoodenFish}
                 activeOpacity={0.78}
               >
-                <MaterialCommunityIcons name="necklace" size={58} color="#f5d47a" />
-                <Text style={styles.woodenFishText}>CHẠM ĐỂ GÕ MÕ &amp; LẦN HẠT</Text>
-                <Text style={styles.woodenFishSub}>Mỗi nhịp chạm là một niệm lành tỉnh thức</Text>
+                <MaterialCommunityIcons name="necklace" size={62} color="#f5d47a" />
+                <Text style={[styles.woodenFishText, { fontSize: fs(14) }]}>
+                  CHẠM ĐỂ GÕ MÕ &amp; LẦN HẠT
+                </Text>
+                <Text style={[styles.woodenFishSub, { fontSize: fs(11.5) }]}>
+                  Có thể vừa mở nhạc Chú Đại Bi chạy nền vừa gõ mõ
+                </Text>
               </TouchableOpacity>
 
               <View style={styles.chantBottomRow}>
@@ -1318,7 +1732,13 @@ export default function App() {
                   style={[styles.filterPill, autoChant && styles.filterPillGold]}
                   onPress={() => setAutoChant(!autoChant)}
                 >
-                  <Text style={[styles.filterPillText, autoChant && styles.filterPillTextGold]}>
+                  <Text
+                    style={[
+                      styles.filterPillText,
+                      { fontSize: fs(13) },
+                      autoChant && styles.filterPillTextGold,
+                    ]}
+                  >
                     {autoChant ? '⏱ Đang tự gõ nhịp 2.4s' : '⏱ Tự động gõ theo nhịp thở'}
                   </Text>
                 </TouchableOpacity>
@@ -1330,7 +1750,7 @@ export default function App() {
                     setBeadCount(0);
                   }}
                 >
-                  <Text style={styles.resetBeadText}>Đặt lại</Text>
+                  <Text style={[styles.resetBeadText, { fontSize: fs(13) }]}>Đặt lại</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -1339,7 +1759,7 @@ export default function App() {
       )}
 
       {/* ===================================================================== */}
-      {/* SCREEN 5: CÁ NHÂN (CÔNG ĐỨC, HẸN GIỜ NGỦ, LỊCH CHAY & LIÊN KẾT)       */}
+      {/* SCREEN 5: CÁ NHÂN & PHÁP KHÍ TRỢ DUYÊN (NATIVE MONETIZATION — NO ADS) */}
       {/* ===================================================================== */}
       {tab === 'profile' && (
         <View style={{ flex: 1 }}>
@@ -1348,7 +1768,7 @@ export default function App() {
               <TouchableOpacity style={styles.backArrowBtn} onPress={() => setTab('home')}>
                 <Ionicons name="chevron-back" size={24} color="#eef7f2" />
               </TouchableOpacity>
-              <Text style={styles.pageTopTitle}>Cá nhân &amp; Tiện ích</Text>
+              <Text style={[styles.pageTopTitle, { fontSize: fs(20) }]}>Cá nhân &amp; Trợ duyên</Text>
             </View>
           </View>
 
@@ -1359,21 +1779,44 @@ export default function App() {
                 <Image source={IMG_LOTUS_AVATAR} style={styles.avatarImg} />
               </View>
               <View style={{ flex: 1, marginLeft: 14 }}>
-                <Text style={styles.profileName}>Phật Tử An Lạc</Text>
-                <Text style={styles.profileSub}>
+                <Text style={[styles.profileName, { fontSize: fs(18) }]}>Phật Tử An Lạc</Text>
+                <Text style={[styles.profileSub, { fontSize: fs(13) }]}>
                   Đã trì niệm {lifetimeChants} biến · {malaRounds} tràng 108 hạt
                 </Text>
               </View>
             </View>
 
-            {/* Quick settings rows */}
+            {/* Elderly Mode Setting Card */}
+            <TouchableOpacity style={styles.trackCardEmerald} onPress={toggleElderlyMode}>
+              <View style={styles.utilityIconBox}>
+                <Ionicons name="glasses-outline" size={22} color="#f5d47a" />
+              </View>
+              <View style={[styles.trackInfoEmerald, { marginLeft: 12 }]}>
+                <Text style={[styles.trackTitleEmerald, { fontSize: fs(15) }]}>
+                  Chế độ Chữ To cho Người Cao Tuổi
+                </Text>
+                <Text style={[styles.trackDurEmerald, { fontSize: fs(13) }]}>
+                  {elderlyMode
+                    ? 'Đang BẬT: Phóng to toàn bộ chữ & nút bấm dễ nhìn'
+                    : 'Chạm để phóng to chữ và nút điều khiển thêm 25%'}
+                </Text>
+              </View>
+              <Ionicons
+                name={elderlyMode ? 'checkmark-circle' : 'ellipse-outline'}
+                size={24}
+                color="#f5d47a"
+              />
+            </TouchableOpacity>
+
             <TouchableOpacity style={styles.trackCardEmerald} onPress={cycleSleepTimer}>
               <View style={styles.utilityIconBox}>
                 <Ionicons name="moon" size={22} color="#f5d47a" />
               </View>
               <View style={[styles.trackInfoEmerald, { marginLeft: 12 }]}>
-                <Text style={styles.trackTitleEmerald}>Hẹn giờ ngủ tự động</Text>
-                <Text style={styles.trackDurEmerald}>
+                <Text style={[styles.trackTitleEmerald, { fontSize: fs(15) }]}>
+                  Hẹn giờ ngủ tự động
+                </Text>
+                <Text style={[styles.trackDurEmerald, { fontSize: fs(13) }]}>
                   {sleepRemainingSec > 0
                     ? `Đang bật: Tự tắt nhạc sau ${formatDuration(sleepRemainingSec)}`
                     : 'Chạm để đặt 15p · 30p · 45p · 60p · 90p'}
@@ -1382,33 +1825,34 @@ export default function App() {
               <Ionicons name="chevron-forward" size={20} color="#9ab6a7" />
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.trackCardEmerald}
-              onPress={() => setFastingModalVisible(true)}
-            >
-              <View style={styles.utilityIconBox}>
-                <Ionicons name="calendar" size={22} color="#f5d47a" />
-              </View>
-              <View style={[styles.trackInfoEmerald, { marginLeft: 12 }]}>
-                <Text style={styles.trackTitleEmerald}>Lịch Trai Giới &amp; Ngày Chay Âm Lịch</Text>
-                <Text style={styles.trackDurEmerald}>Nhị trai, Tứ trai, Lục trai &amp; Thập trai</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color="#9ab6a7" />
-            </TouchableOpacity>
+            {/* TASTEFUL DHARMA MONETIZATION SECTION (Replaces intrusive bottom banner ads!) */}
+            <Text style={[styles.sectionHeaderGold, { fontSize: fs(16) }]}>
+              🪷 Pháp Khí Trợ Duyên &amp; Gieo Duyên Ấn Tống
+            </Text>
+            <Text style={[styles.sectionSubMuted, { fontSize: fs(12.5) }]}>
+              Nghe Phật cam kết 100% không chèn quảng cáo banner nhấp nháy làm gián đoạn giờ nghe kinh. Bạn có thể thỉnh Pháp khí hoặc gieo duyên duy trì thư viện:
+            </Text>
 
-            <TouchableOpacity
-              style={styles.trackCardEmerald}
-              onPress={() => Linking.openURL('https://nghephat.com')}
-            >
-              <View style={styles.utilityIconBox}>
-                <Ionicons name="globe-outline" size={22} color="#f5d47a" />
-              </View>
-              <View style={[styles.trackInfoEmerald, { marginLeft: 12 }]}>
-                <Text style={styles.trackTitleEmerald}>Thư Viện Web NghePhat.com</Text>
-                <Text style={styles.trackDurEmerald}>Đồng bộ Kinh điển, Thiền khúc &amp; Video</Text>
-              </View>
-              <Ionicons name="open-outline" size={20} color="#9ab6a7" />
-            </TouchableOpacity>
+            {DHARMA_GIFTS.map((g) => (
+              <TouchableOpacity
+                key={g.id}
+                style={styles.dharmaGiftCard}
+                onPress={() => Linking.openURL(g.url)}
+                activeOpacity={0.85}
+              >
+                <Image source={g.thumb} style={styles.trackThumbEmerald} />
+                <View style={styles.trackInfoEmerald}>
+                  <Text style={styles.bookCategoryTag}>{g.tag}</Text>
+                  <Text style={[styles.trackTitleEmerald, { fontSize: fs(14.5) }]}>
+                    {g.title}
+                  </Text>
+                  <Text style={[styles.trackDurEmerald, { fontSize: fs(12.5) }]} numberOfLines={2}>
+                    {g.subtitle}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color="#f5d47a" />
+              </TouchableOpacity>
+            ))}
 
             <TouchableOpacity
               style={styles.trackCardEmerald}
@@ -1418,8 +1862,12 @@ export default function App() {
                 <Ionicons name="logo-youtube" size={22} color="#ff6b6b" />
               </View>
               <View style={[styles.trackInfoEmerald, { marginLeft: 12 }]}>
-                <Text style={styles.trackTitleEmerald}>Kênh YouTube Nghe Phật Chính Thức</Text>
-                <Text style={styles.trackDurEmerald}>@nghephat.official</Text>
+                <Text style={[styles.trackTitleEmerald, { fontSize: fs(15) }]}>
+                  Kênh YouTube Nghe Phật Chính Thức
+                </Text>
+                <Text style={[styles.trackDurEmerald, { fontSize: fs(13) }]}>
+                  @nghephat.official · Nghe video 1 Giờ 4K
+                </Text>
               </View>
               <Ionicons name="open-outline" size={20} color="#9ab6a7" />
             </TouchableOpacity>
@@ -1428,35 +1876,39 @@ export default function App() {
       )}
 
       {/* ===================================================================== */}
-      {/* FLOATING MINI PLAYER BAR (Shown on Thiền khúc / Thư viện / Tu tập)    */}
-      {/* EXACT MATCH TO MOCKUP 1 FLOATING ROUNDED PLAYER                       */}
+      {/* FLOATING MINI PLAYER BAR (Tap center to open Full-Screen Pro Player)  */}
       {/* ===================================================================== */}
       {tab !== 'home' && (
         <View style={styles.floatingMiniPlayer}>
-          <Image source={activeThumb} style={styles.miniThumb} />
-
-          <View style={styles.miniCenterInfo}>
-            <Text style={styles.miniTrackTitle} numberOfLines={1}>
-              {activeAudioTitle}
-            </Text>
-            <Text style={styles.miniTrackTime}>
-              {formatDuration(currentSec)} / {formatDuration(totalSec)}
-            </Text>
-            <View style={styles.miniProgressTrack}>
-              <View
-                style={[
-                  styles.miniProgressFill,
-                  { width: `${Math.round(progressRatio * 100)}%` },
-                ]}
-              />
-              <View
-                style={[
-                  styles.miniProgressDot,
-                  { left: `${Math.min(93, Math.max(2, Math.round(progressRatio * 100)))}%` },
-                ]}
-              />
+          <TouchableOpacity
+            style={styles.miniTapArea}
+            activeOpacity={0.85}
+            onPress={() => setFullPlayerVisible(true)}
+          >
+            <Image source={activeThumb} style={styles.miniThumb} />
+            <View style={styles.miniCenterInfo}>
+              <Text style={[styles.miniTrackTitle, { fontSize: fs(13) }]} numberOfLines={1}>
+                {activeAudioTitle}
+              </Text>
+              <Text style={[styles.miniTrackTime, { fontSize: fs(11.5) }]}>
+                {formatDuration(currentSec)} / {formatDuration(totalSec)} · Chạm mở lời kinh
+              </Text>
+              <View style={styles.miniProgressTrack}>
+                <View
+                  style={[
+                    styles.miniProgressFill,
+                    { width: `${Math.round(progressRatio * 100)}%` },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.miniProgressDot,
+                    { left: `${Math.min(93, Math.max(2, Math.round(progressRatio * 100)))}%` },
+                  ]}
+                />
+              </View>
             </View>
-          </View>
+          </TouchableOpacity>
 
           <View style={styles.miniControlsRow}>
             <TouchableOpacity style={styles.miniSkipBtn} onPress={playPrevTrack}>
@@ -1521,11 +1973,188 @@ export default function App() {
                   color={color}
                 />
               )}
-              <Text style={[styles.navLabel, active && styles.navLabelActive]}>{item.label}</Text>
+              <Text
+                style={[
+                  styles.navLabel,
+                  { fontSize: fs(11.5) },
+                  active && styles.navLabelActive,
+                ]}
+              >
+                {item.label}
+              </Text>
             </TouchableOpacity>
           );
         })}
       </View>
+
+      {/* ===================================================================== */}
+      {/* FULL-SCREEN PRO AUDIO PLAYER & LARGE SCRIPTURE/MANTRA LYRICS MODAL    */}
+      {/* ===================================================================== */}
+      <Modal
+        visible={fullPlayerVisible}
+        animationType="slide"
+        transparent={false}
+        onRequestClose={() => setFullPlayerVisible(false)}
+      >
+        <View style={[styles.fullPlayerContainer, { paddingTop: topPad }]}>
+          <View style={styles.pageTopBar}>
+            <TouchableOpacity
+              style={styles.pageTopLeft}
+              onPress={() => setFullPlayerVisible(false)}
+            >
+              <Ionicons name="chevron-down" size={28} color="#f5d47a" />
+              <Text style={[styles.pageTopTitle, { fontSize: fs(18) }]}>Thu gọn trình phát</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.elderlyTogglePill, elderlyMode && styles.elderlyTogglePillActive]}
+              onPress={toggleElderlyMode}
+            >
+              <Text style={[styles.elderlyToggleText, elderlyMode && styles.elderlyToggleTextActive]}>
+                {elderlyMode ? '👓 Chữ To: BẬT' : '👓 Chữ To'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.fullPlayerScroll} showsVerticalScrollIndicator={false}>
+            <View style={styles.fullPlayerArtRow}>
+              <Image source={activeThumb} style={styles.fullPlayerArt} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.fullPlayerTitle, { fontSize: fs(19) }]}>
+                  {activeAudioTitle}
+                </Text>
+                <Text style={[styles.fullPlayerSub, { fontSize: fs(13) }]}>
+                  {activeAudioSub}
+                </Text>
+              </View>
+            </View>
+
+            {/* Progress Bar + Time */}
+            <View style={styles.fullProgressSection}>
+              <View style={styles.heroSliderTrack}>
+                <View
+                  style={[
+                    styles.heroSliderFill,
+                    { width: `${Math.round(progressRatio * 100)}%` },
+                  ]}
+                />
+              </View>
+              <View style={styles.fullTimeRow}>
+                <Text style={[styles.heroTimeText, { fontSize: fs(13) }]}>
+                  {formatDuration(currentSec)}
+                </Text>
+                <Text style={[styles.heroTimeText, { fontSize: fs(13) }]}>
+                  {formatDuration(totalSec)}
+                </Text>
+              </View>
+            </View>
+
+            {/* Big Senior-Friendly Transport Controls: Prev | -15s | PLAY/PAUSE | +15s | Next */}
+            <View style={styles.fullTransportRow}>
+              <TouchableOpacity style={styles.transportSideBtn} onPress={playPrevTrack}>
+                <Ionicons name="play-skip-back" size={24} color="#e7f3ec" />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.transportSeekBtn}
+                onPress={() => seekRelative(-15)}
+              >
+                <MaterialCommunityIcons name="rewind-15" size={28} color="#f5d47a" />
+                <Text style={styles.transportSeekLabel}>Lùi 15s</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.transportMainPlayBtn}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  if (status.playing) player.pause();
+                  else player.play();
+                }}
+              >
+                <Ionicons
+                  name={status.playing ? 'pause' : 'play'}
+                  size={34}
+                  color="#132a1f"
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.transportSeekBtn}
+                onPress={() => seekRelative(15)}
+              >
+                <MaterialCommunityIcons name="fast-forward-15" size={28} color="#f5d47a" />
+                <Text style={styles.transportSeekLabel}>Tua 15s</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.transportSideBtn} onPress={playNextTrack}>
+                <Ionicons name="play-skip-forward" size={24} color="#e7f3ec" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Secondary Pro Controls: Speed | Repeat 1/All | Sleep Timer | Favorite */}
+            <View style={styles.proStripRow}>
+              <TouchableOpacity style={styles.proChip} onPress={cyclePlaybackSpeed}>
+                <Ionicons name="speedometer-outline" size={16} color="#f5d47a" />
+                <Text style={[styles.proChipText, { fontSize: fs(12.5) }]}>
+                  Tốc độ: {playbackSpeed}x
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.proChip}
+                onPress={() => setRepeatMode(repeatMode === 'all' ? 'one' : 'all')}
+              >
+                <Ionicons name="repeat" size={16} color="#f5d47a" />
+                <Text style={[styles.proChipText, { fontSize: fs(12.5) }]}>
+                  {repeatMode === 'one' ? 'Lặp 1 bài suốt đêm' : 'Chuyển bài tự động'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.proChip} onPress={cycleSleepTimer}>
+                <Ionicons name="moon" size={16} color="#f5d47a" />
+                <Text style={[styles.proChipText, { fontSize: fs(12.5) }]}>
+                  {sleepRemainingSec > 0
+                    ? `Tắt: ${formatDuration(sleepRemainingSec)}`
+                    : 'Hẹn giờ tắt'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Synchronized Large-Font Mantra & Chanting Text Box (Sepia Paper) */}
+            <View style={styles.lyricsSepiaCard}>
+              <View style={styles.lyricsHeaderRow}>
+                <Text style={[styles.lyricsHeading, { fontSize: fs(16) }]}>
+                  📜 Lời Trì Tụng &amp; Ý Nghĩa Kinh Văn
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  <TouchableOpacity
+                    style={styles.lyricsFontBtn}
+                    onPress={() => changeFontSize(-2)}
+                  >
+                    <Text style={styles.lyricsFontBtnText}>A−</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.lyricsFontBtn}
+                    onPress={() => changeFontSize(2)}
+                  >
+                    <Text style={styles.lyricsFontBtnText}>A+</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+              <Text
+                style={[
+                  styles.lyricsBodyText,
+                  {
+                    fontSize: fs(readerFontSize),
+                    lineHeight: fs(readerFontSize) * 1.68,
+                  },
+                ]}
+              >
+                {currentTrack.chant_lyrics || currentTrack.description}
+              </Text>
+            </View>
+          </ScrollView>
+        </View>
+      </Modal>
 
       {/* ===================================================================== */}
       {/* MODAL: LỊCH TRAI GIỚI & NGÀY CHAY TRONG THÁNG ÂM LỊCH                 */}
@@ -1539,12 +2168,14 @@ export default function App() {
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>🌙 Lịch Trai Giới &amp; Ngày Chay</Text>
+              <Text style={[styles.modalTitle, { fontSize: fs(18) }]}>
+                🌙 Lịch Trai Giới &amp; Ngày Chay
+              </Text>
               <TouchableOpacity onPress={() => setFastingModalVisible(false)}>
                 <Ionicons name="close-circle" size={26} color="#f5d47a" />
               </TouchableOpacity>
             </View>
-            <Text style={styles.modalBodyText}>
+            <Text style={[styles.modalBodyText, { fontSize: fs(14.5), lineHeight: fs(22) }]}>
               • <Text style={{ color: '#f5d47a', fontWeight: '700' }}>Nhị trai (2 ngày/tháng):</Text> Mùng 1 và Ngày Rằm (15 Âm lịch){'\n\n'}
               • <Text style={{ color: '#f5d47a', fontWeight: '700' }}>Tứ trai (4 ngày/tháng):</Text> Mùng 1, 14, 15 và 30 (hoặc 29 tháng thiếu){'\n\n'}
               • <Text style={{ color: '#f5d47a', fontWeight: '700' }}>Lục trai (6 ngày/tháng):</Text> Mùng 8, 14, 15, 23, 29, 30 Âm lịch{'\n\n'}
@@ -1555,6 +2186,48 @@ export default function App() {
               onPress={() => setFastingModalVisible(false)}
             >
               <Text style={styles.modalCloseBtnText}>Đóng</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ===================================================================== */}
+      {/* MODAL: HỒI HƯỚNG CÔNG ĐỨC SAU KHI NGHE KINH / ĐỌC KINH               */}
+      {/* ===================================================================== */}
+      <Modal
+        visible={meritModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMeritModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { fontSize: fs(19) }]}>
+                🙏 Văn Hồi Hướng Công Đức
+              </Text>
+              <TouchableOpacity onPress={() => setMeritModalVisible(false)}>
+                <Ionicons name="close-circle" size={26} color="#f5d47a" />
+              </TouchableOpacity>
+            </View>
+            <Text
+              style={[
+                styles.modalBodyText,
+                {
+                  fontSize: fs(18),
+                  lineHeight: fs(28),
+                  textAlign: 'center',
+                  fontFamily: SERIF_FONT,
+                },
+              ]}
+            >
+              {HOI_HUONG_VERSES}
+            </Text>
+            <TouchableOpacity
+              style={styles.modalCloseBtn}
+              onPress={() => setMeritModalVisible(false)}
+            >
+              <Text style={styles.modalCloseBtnText}>Hoan Hỷ Khép Kinh 🙏</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1610,25 +2283,45 @@ const styles = StyleSheet.create({
   },
   homeBrandTitle: {
     color: '#ffffff',
-    fontSize: 25,
+    fontSize: 24,
     fontWeight: '700',
     fontFamily: SERIF_FONT,
     letterSpacing: 0.3,
   },
   homeBrandSub: {
     color: '#c8ddd1',
-    fontSize: 12.5,
+    fontSize: 12,
     marginTop: 1,
   },
   homeHeaderBtns: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
+  },
+  elderlyTogglePill: {
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 18,
+    backgroundColor: '#193d2d',
+    borderWidth: 1,
+    borderColor: '#487861',
+  },
+  elderlyTogglePillActive: {
+    backgroundColor: '#f5d47a',
+    borderColor: '#f5d47a',
+  },
+  elderlyToggleText: {
+    color: '#f5d47a',
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  elderlyToggleTextActive: {
+    color: '#142b20',
   },
   circleIconBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#193d2d',
     borderWidth: 1,
     borderColor: '#37614d',
@@ -1647,7 +2340,7 @@ const styles = StyleSheet.create({
   },
   heroBg: {
     width: '100%',
-    minHeight: 184,
+    minHeight: 188,
   },
   heroBgImage: {
     borderRadius: 20,
@@ -1657,20 +2350,40 @@ const styles = StyleSheet.create({
     padding: 16,
     justifyContent: 'space-between',
   },
+  heroTopBadgesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
   nowPlayingPill: {
-    alignSelf: 'flex-start',
     backgroundColor: 'rgba(26, 66, 48, 0.88)',
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#487a61',
-    marginBottom: 8,
   },
   nowPlayingPillText: {
     color: '#d8ece0',
     fontSize: 11.5,
     fontWeight: '600',
+  },
+  openFullPlayerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(18, 45, 33, 0.9)',
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#f5d47a',
+  },
+  openFullPlayerPillText: {
+    color: '#f5d47a',
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   heroSerifTitle: {
     color: '#ffffff',
@@ -1678,7 +2391,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontFamily: SERIF_FONT,
     lineHeight: 27,
-    maxWidth: '68%',
+    maxWidth: '72%',
     textShadowColor: 'rgba(0,0,0,0.55)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
@@ -1696,9 +2409,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   heroGoldPlayBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: '#f5d47a',
     alignItems: 'center',
     justifyContent: 'center',
@@ -1713,15 +2426,15 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   heroSliderTrack: {
-    height: 4,
-    borderRadius: 2,
+    height: 4.5,
+    borderRadius: 2.5,
     backgroundColor: 'rgba(255,255,255,0.28)',
     position: 'relative',
     justifyContent: 'center',
   },
   heroSliderFill: {
-    height: 4,
-    borderRadius: 2,
+    height: 4.5,
+    borderRadius: 2.5,
     backgroundColor: '#f5d47a',
   },
   heroSliderThumb: {
@@ -1745,7 +2458,7 @@ const styles = StyleSheet.create({
   },
   quickTile: {
     flex: 1,
-    minHeight: 92,
+    minHeight: 94,
     borderRadius: 16,
     backgroundColor: '#173b2b',
     borderWidth: 1,
@@ -1946,20 +2659,20 @@ const styles = StyleSheet.create({
   pageTopLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   backArrowBtn: {
     padding: 4,
   },
   pageTopTitle: {
     color: '#ffffff',
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '700',
   },
   pageTopRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
   },
   topIconSimple: {
     padding: 6,
@@ -1993,14 +2706,14 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   pillsRowWrap: {
-    marginBottom: 10,
+    marginBottom: 8,
   },
   pillsScrollContent: {
     paddingHorizontal: 14,
     gap: 8,
   },
   filterPill: {
-    paddingHorizontal: 16,
+    paddingHorizontal: 15,
     paddingVertical: 8,
     borderRadius: 20,
     backgroundColor: '#173a2b',
@@ -2020,6 +2733,29 @@ const styles = StyleSheet.create({
     color: '#172d22',
     fontWeight: '700',
   },
+  proStripRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+    paddingHorizontal: 14,
+    marginBottom: 10,
+  },
+  proChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#153426',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#2f5845',
+  },
+  proChipText: {
+    color: '#d5e7dd',
+    fontSize: 12,
+    fontWeight: '600',
+  },
   musicListScroll: {
     paddingHorizontal: 14,
     paddingBottom: 100,
@@ -2037,9 +2773,9 @@ const styles = StyleSheet.create({
     borderColor: '#ebd59e',
   },
   creamPlayCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: '#1a3a2a',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2068,15 +2804,15 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   creamProgressTrack: {
-    height: 4,
-    borderRadius: 2,
+    height: 4.5,
+    borderRadius: 2.5,
     backgroundColor: '#d8ccb0',
     position: 'relative',
     justifyContent: 'center',
   },
   creamProgressFill: {
-    height: 4,
-    borderRadius: 2,
+    height: 4.5,
+    borderRadius: 2.5,
     backgroundColor: '#2d7a4d',
   },
   creamProgressDot: {
@@ -2100,9 +2836,9 @@ const styles = StyleSheet.create({
     borderColor: '#2c5441',
   },
   emeraldPlayCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: '#214c39',
     borderWidth: 1,
     borderColor: '#487861',
@@ -2135,7 +2871,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
 
-  // Floating Mini Audio Player (Mockup 1 bottom rounded card)
+  // Floating Mini Audio Player
   floatingMiniPlayer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2146,6 +2882,11 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     borderColor: '#3b6b54',
+  },
+  miniTapArea: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   miniThumb: {
     width: 48,
@@ -2194,9 +2935,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   miniSkipBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: '#173829',
     borderWidth: 1,
     borderColor: '#345e4a',
@@ -2204,9 +2945,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   miniGoldPlayBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: '#f5d782',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2258,11 +2999,12 @@ const styles = StyleSheet.create({
   },
   fontControls: {
     flexDirection: 'row',
-    gap: 8,
+    alignItems: 'center',
+    gap: 6,
   },
   fontBtn: {
     backgroundColor: '#1b4030',
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 10,
     borderWidth: 1,
@@ -2271,7 +3013,7 @@ const styles = StyleSheet.create({
   fontBtnText: {
     color: '#f5d47a',
     fontWeight: '800',
-    fontSize: 13.5,
+    fontSize: 12.5,
   },
   readerBookTitle: {
     color: '#f5d47a',
@@ -2288,15 +3030,16 @@ const styles = StyleSheet.create({
   readerContentCard: {
     backgroundColor: '#163628',
     borderRadius: 18,
-    padding: 16,
+    padding: 18,
     borderWidth: 1,
     borderColor: '#2e5744',
   },
   chapterHeading: {
     color: '#ffffff',
-    fontSize: 18.5,
+    fontSize: 19,
     fontWeight: '700',
-    marginBottom: 12,
+    fontFamily: SERIF_FONT,
+    marginBottom: 14,
   },
   listenChapterBtn: {
     flexDirection: 'row',
@@ -2304,9 +3047,9 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: '#f5d782',
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderRadius: 14,
-    marginBottom: 16,
+    marginBottom: 18,
   },
   listenChapterBtnText: {
     color: '#152b20',
@@ -2316,15 +3059,30 @@ const styles = StyleSheet.create({
   readerParagraph: {
     color: '#eef6f1',
   },
+  dedicateMeritBanner: {
+    marginTop: 22,
+    backgroundColor: '#173a2b',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#f5d47a',
+    alignItems: 'center',
+  },
+  dedicateMeritBannerTitle: {
+    color: '#f5d47a',
+    fontWeight: '800',
+    fontSize: 14.5,
+  },
   chapterNavRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 22,
+    marginTop: 18,
   },
   chapterNavBtn: {
     backgroundColor: '#214a37',
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#3b6652',
@@ -2333,6 +3091,126 @@ const styles = StyleSheet.create({
     color: '#f5d47a',
     fontWeight: '700',
     fontSize: 13.5,
+  },
+
+  // --- FULL-SCREEN PRO PLAYER & MANTRA LYRICS MODAL ---
+  fullPlayerContainer: {
+    flex: 1,
+    backgroundColor: '#0e261b',
+  },
+  fullPlayerScroll: {
+    paddingHorizontal: 16,
+    paddingBottom: 40,
+  },
+  fullPlayerArtRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginTop: 8,
+    marginBottom: 16,
+    backgroundColor: '#163828',
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#315c48',
+  },
+  fullPlayerArt: {
+    width: 82,
+    height: 82,
+    borderRadius: 16,
+  },
+  fullPlayerTitle: {
+    color: '#ffffff',
+    fontSize: 19,
+    fontWeight: '700',
+    fontFamily: SERIF_FONT,
+    lineHeight: 25,
+  },
+  fullPlayerSub: {
+    color: '#f5d47a',
+    fontSize: 13,
+    marginTop: 4,
+  },
+  fullProgressSection: {
+    marginBottom: 16,
+  },
+  fullTimeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  fullTransportRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    marginBottom: 18,
+    backgroundColor: '#153526',
+    paddingVertical: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#2d5442',
+  },
+  transportSideBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: '#1c4432',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  transportSeekBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  transportSeekLabel: {
+    color: '#d2e6db',
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  transportMainPlayBtn: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#f5d47a',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lyricsSepiaCard: {
+    backgroundColor: '#f6ecd3',
+    borderRadius: 18,
+    padding: 18,
+    marginTop: 6,
+    borderWidth: 1.5,
+    borderColor: '#e2cb96',
+  },
+  lyricsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  lyricsHeading: {
+    color: '#5c3a08',
+    fontSize: 16,
+    fontWeight: '800',
+    fontFamily: SERIF_FONT,
+  },
+  lyricsFontBtn: {
+    backgroundColor: '#e6d4a7',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  lyricsFontBtnText: {
+    color: '#2b1e08',
+    fontWeight: '800',
+    fontSize: 13.5,
+  },
+  lyricsBodyText: {
+    color: '#22190b',
+    fontFamily: SERIF_FONT,
   },
 
   // --- TU TẬP (108 MALA BEADS) STYLES ---
@@ -2387,9 +3265,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   woodenFishBtn: {
-    width: 216,
-    height: 216,
-    borderRadius: 108,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
     backgroundColor: '#1f4937',
     borderWidth: 3,
     borderColor: '#f5d47a',
@@ -2427,7 +3305,7 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
 
-  // --- PROFILE & MODAL STYLES ---
+  // --- PROFILE, DHARMA MONETIZATION & MODAL STYLES ---
   profileHeaderCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2448,6 +3326,30 @@ const styles = StyleSheet.create({
     color: '#f5d47a',
     fontSize: 13,
     marginTop: 3,
+  },
+  sectionHeaderGold: {
+    color: '#f5d47a',
+    fontSize: 16,
+    fontWeight: '700',
+    fontFamily: SERIF_FONT,
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  sectionSubMuted: {
+    color: '#b7cfc2',
+    fontSize: 12.5,
+    lineHeight: 18,
+    marginBottom: 12,
+  },
+  dharmaGiftCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#193f2e',
+    borderRadius: 18,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#487a61',
   },
   modalBackdrop: {
     flex: 1,
@@ -2484,7 +3386,7 @@ const styles = StyleSheet.create({
   },
   modalCloseBtn: {
     backgroundColor: '#f5d782',
-    paddingVertical: 11,
+    paddingVertical: 12,
     borderRadius: 14,
     alignItems: 'center',
   },
