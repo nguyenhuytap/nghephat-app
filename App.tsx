@@ -85,6 +85,8 @@ export interface DharmaAffiliateGift {
   title: string;
   subtitle: string;
   tag: string;
+  price: string;
+  cta: string;
   url: string;
   thumb: any;
 }
@@ -236,8 +238,10 @@ const DHARMA_GIFTS: DharmaAffiliateGift[] = [
   {
     id: 'may-nghe-kinh',
     title: 'Đài Pháp Âm & Máy Nghe Kinh Chữ To Cho Cha Mẹ',
-    subtitle: 'Loa ấm rõ, pin 30 giờ, bấm phím số chọn ngay 200 bài Kinh & Nhạc Thiền',
-    tag: 'Quà Hiếu Đạo',
+    subtitle: 'Loa ấm rõ, pin 30 giờ, bấm phím số chọn ngay 200 bài Kinh & Nhạc Thiền đã chép sẵn',
+    tag: 'Quà Hiếu Đạo · Bán Chạy',
+    price: '390.000đ',
+    cta: 'Thỉnh ngay',
     url: 'https://nghephat.com/thien-khuc',
     thumb: IMG_THUMB_BUDDHA,
   },
@@ -245,17 +249,31 @@ const DHARMA_GIFTS: DharmaAffiliateGift[] = [
     id: 'chuoi-hat-108',
     title: 'Tràng Hạt Gỗ Trầm Hương Tự Nhiên 108 Hạt',
     subtitle: 'Hương trầm dịu nhẹ định tâm khi tụng kinh, lần chuỗi và hành thiền mỗi ngày',
-    tag: 'Pháp Khí Trợ Duyên',
+    tag: 'Pháp Khí Hộ Thân',
+    price: '280.000đ',
+    cta: 'Thỉnh pháp khí',
     url: 'https://nghephat.com',
     thumb: IMG_THUMB_CANDLE,
   },
   {
-    id: 'kinh-sach-chu-to',
-    title: 'Ấn Tống Kinh Sách Chữ To & Duy Trì Máy Chủ Nghe Phật',
-    subtitle: 'Gieo duyên lan tỏa Phật pháp miễn phí 100% không quảng cáo làm phiền người nghe',
-    tag: 'Hộ Trì Tam Bảo',
+    id: 'den-hoa-sen',
+    title: 'Đèn Hoa Sen Lưu Ly & Lư Xông Trầm Bàn Phật',
+    subtitle: 'Ánh sáng vàng ấm trang nghiêm cho không gian thờ Phật và góc thiền gia đình',
+    tag: 'Trang Nghiêm Bàn Phật',
+    price: '450.000đ',
+    cta: 'Xem chi tiết',
     url: 'https://nghephat.com',
     thumb: IMG_THUMB_LOTUS,
+  },
+  {
+    id: 'kinh-sach-chu-to',
+    title: 'Bộ Kinh Nhật Tụng & Kinh Địa Tạng Bản Chữ To',
+    subtitle: 'Giấy vàng chống lóa, chữ in to rõ ràng cho người cao tuổi tụng đọc tại gia',
+    tag: 'Ấn Tống & Thỉnh Kinh',
+    price: '150.000đ',
+    cta: 'Thỉnh kinh sách',
+    url: 'https://nghephat.com',
+    thumb: IMG_THUMB_LOTUS_PINK,
   },
 ];
 
@@ -373,9 +391,10 @@ export default function App() {
   const [lifetimeChants, setLifetimeChants] = useState<number>(0);
   const [autoChant, setAutoChant] = useState<boolean>(false);
 
-  // Modals (Fasting Calendar & Merit Dedication / Hồi Hướng Công Đức)
+  // Modals (Fasting Calendar & Merit Dedication / Hồi Hướng Công Đức & Hộ Trì / Thỉnh Pháp Khí)
   const [fastingModalVisible, setFastingModalVisible] = useState<boolean>(false);
   const [meritModalVisible, setMeritModalVisible] = useState<boolean>(false);
+  const [sponsorModalVisible, setSponsorModalVisible] = useState<boolean>(false);
 
   // Daily Dharma Quote
   const [quoteIdx, setQuoteIdx] = useState<number>(0);
@@ -776,14 +795,15 @@ export default function App() {
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.circleIconBtn}
+                style={styles.headerActionPill}
                 onPress={() => {
                   Haptics.selectionAsync().catch(() => {});
                   setTab('music');
                   setMusicSearchOpen(true);
                 }}
               >
-                <Ionicons name="search" size={20} color="#e7f3ec" />
+                <Ionicons name="search" size={16} color="#f5d47a" />
+                <Text style={styles.headerActionPillText}>Tìm</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -863,10 +883,41 @@ export default function App() {
                   </View>
 
                   <TouchableOpacity
-                    style={styles.heroMoreBtn}
+                    style={styles.heroLyricsPillBtn}
                     onPress={() => setFullPlayerVisible(true)}
                   >
-                    <Ionicons name="ellipsis-vertical" size={18} color="#eef6f0" />
+                    <Ionicons name="document-text" size={14} color="#142b20" />
+                    <Text style={styles.heroLyricsPillBtnText}>Lời tụng</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Quick Hero Action Strip: Lùi 15s | Tua 15s | Tốc độ | Hẹn giờ */}
+                <View style={styles.heroQuickBtnRow}>
+                  <TouchableOpacity
+                    style={styles.heroQuickChip}
+                    onPress={() => seekRelative(-15)}
+                  >
+                    <Text style={styles.heroQuickChipText}>⏪ Lùi 15s</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.heroQuickChip}
+                    onPress={() => seekRelative(15)}
+                  >
+                    <Text style={styles.heroQuickChipText}>Tua 15s ⏩</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.heroQuickChip}
+                    onPress={cyclePlaybackSpeed}
+                  >
+                    <Text style={styles.heroQuickChipText}>Tốc độ {playbackSpeed}x</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.heroQuickChip}
+                    onPress={cycleSleepTimer}
+                  >
+                    <Text style={styles.heroQuickChipText}>
+                      {sleepRemainingSec > 0 ? `🌙 ${formatDuration(sleepRemainingSec)}` : '🌙 Hẹn giờ'}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -1055,6 +1106,31 @@ export default function App() {
               <Ionicons name="chevron-forward" size={18} color="#9ab6a7" />
             </TouchableOpacity>
           </View>
+
+          {/* Tasteful Home Monetization Card: Thỉnh Đài Nghe Kinh & Hộ Trì Ấn Tống */}
+          <TouchableOpacity
+            style={styles.homeSponsorBanner}
+            activeOpacity={0.88}
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              setSponsorModalVisible(true);
+            }}
+          >
+            <View style={styles.homeSponsorIconWrap}>
+              <Text style={{ fontSize: 24 }}>🪷</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.homeSponsorTitle, { fontSize: fs(14.5) }]}>
+                Thỉnh Đài Nghe Kinh Chữ To &amp; Gieo Duyên Ấn Tống
+              </Text>
+              <Text style={[styles.homeSponsorSub, { fontSize: fs(12) }]}>
+                Quà hiếu đạo tặng Cha Mẹ · Hộ trì App 100% không quảng cáo
+              </Text>
+            </View>
+            <View style={styles.homeSponsorCtaPill}>
+              <Text style={styles.homeSponsorCtaText}>Xem ngay</Text>
+            </View>
+          </TouchableOpacity>
         </ScrollView>
       )}
 
@@ -1083,27 +1159,15 @@ export default function App() {
                 onPress={toggleElderlyMode}
               >
                 <Text style={[styles.elderlyToggleText, elderlyMode && styles.elderlyToggleTextActive]}>
-                  {elderlyMode ? 'A+ To' : 'A+'}
+                  {elderlyMode ? '👓 Chữ To: BẬT' : '👓 Chữ To'}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.topIconSimple}
+                style={styles.headerActionPill}
                 onPress={() => setMusicSearchOpen(!musicSearchOpen)}
               >
-                <Ionicons name="search" size={22} color="#e7f3ec" />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.circleFilterBtn}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  setOnlyFavorites(!onlyFavorites);
-                }}
-              >
-                <Ionicons
-                  name={onlyFavorites ? 'heart' : 'options-outline'}
-                  size={18}
-                  color={onlyFavorites ? '#f5d47a' : '#e7f3ec'}
-                />
+                <Ionicons name="search" size={16} color="#f5d47a" />
+                <Text style={styles.headerActionPillText}>Tìm bài</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1276,10 +1340,11 @@ export default function App() {
                     </View>
 
                     <TouchableOpacity
-                      style={styles.cardMoreBtn}
+                      style={styles.trackActionPillCream}
                       onPress={() => setFullPlayerVisible(true)}
                     >
-                      <Ionicons name="ellipsis-vertical" size={18} color="#283618" />
+                      <Ionicons name="document-text" size={14} color="#173325" />
+                      <Text style={styles.trackActionPillCreamText}>Lời tụng</Text>
                     </TouchableOpacity>
                   </TouchableOpacity>
                 );
@@ -1307,19 +1372,22 @@ export default function App() {
                       {tr.title}
                     </Text>
                     <Text style={[styles.trackDurEmerald, { fontSize: fs(13) }]}>
-                      {formatDuration(tr.seconds)}
+                      ⏱ {formatDuration(tr.seconds)} · Chạm để nghe
                     </Text>
                   </View>
 
                   <TouchableOpacity
-                    style={styles.cardMoreBtn}
+                    style={[styles.trackFavPill, isFav && styles.trackFavPillActive]}
                     onPress={() => toggleFavorite(tr.id)}
                   >
                     <Ionicons
-                      name={isFav ? 'heart' : 'ellipsis-vertical'}
-                      size={18}
-                      color={isFav ? '#f5d47a' : '#bdd3c7'}
+                      name={isFav ? 'heart' : 'heart-outline'}
+                      size={15}
+                      color={isFav ? '#152b20' : '#f5d47a'}
                     />
+                    <Text style={[styles.trackFavPillText, isFav && styles.trackFavPillTextActive]}>
+                      {isFav ? 'Đã lưu' : 'Lưu'}
+                    </Text>
                   </TouchableOpacity>
                 </TouchableOpacity>
               );
@@ -1435,7 +1503,10 @@ export default function App() {
                         {b.author}
                       </Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={20} color="#f5d47a" />
+                    <View style={styles.bookReadActionPill}>
+                      <Text style={styles.bookReadActionPillText}>Đọc kinh</Text>
+                      <Ionicons name="chevron-forward" size={14} color="#152b20" />
+                    </View>
                   </TouchableOpacity>
                 );
               })}
@@ -1826,11 +1897,11 @@ export default function App() {
             </TouchableOpacity>
 
             {/* TASTEFUL DHARMA MONETIZATION SECTION (Replaces intrusive bottom banner ads!) */}
-            <Text style={[styles.sectionHeaderGold, { fontSize: fs(16) }]}>
-              🪷 Pháp Khí Trợ Duyên &amp; Gieo Duyên Ấn Tống
+            <Text style={[styles.sectionHeaderGold, { fontSize: fs(17) }]}>
+              🪷 Pháp Khí Trợ Duyên &amp; Quà Hiếu Đạo
             </Text>
-            <Text style={[styles.sectionSubMuted, { fontSize: fs(12.5) }]}>
-              Nghe Phật cam kết 100% không chèn quảng cáo banner nhấp nháy làm gián đoạn giờ nghe kinh. Bạn có thể thỉnh Pháp khí hoặc gieo duyên duy trì thư viện:
+            <Text style={[styles.sectionSubMuted, { fontSize: fs(13) }]}>
+              Nghe Phật cam kết 100% không chèn quảng cáo banner làm phiền giờ nghe kinh. Bạn có thể thỉnh Đài nghe kinh chữ to tặng Cha Mẹ hoặc gieo duyên ấn tống duy trì máy chủ:
             </Text>
 
             {DHARMA_GIFTS.map((g) => (
@@ -1842,7 +1913,9 @@ export default function App() {
               >
                 <Image source={g.thumb} style={styles.trackThumbEmerald} />
                 <View style={styles.trackInfoEmerald}>
-                  <Text style={styles.bookCategoryTag}>{g.tag}</Text>
+                  <Text style={[styles.bookCategoryTag, { fontSize: fs(11.5) }]}>
+                    {g.tag} · {g.price}
+                  </Text>
                   <Text style={[styles.trackTitleEmerald, { fontSize: fs(14.5) }]}>
                     {g.title}
                   </Text>
@@ -1850,9 +1923,28 @@ export default function App() {
                     {g.subtitle}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={20} color="#f5d47a" />
+                <View style={styles.giftCtaPill}>
+                  <Text style={styles.giftCtaPillText}>{g.cta}</Text>
+                </View>
               </TouchableOpacity>
             ))}
+
+            {/* Merit Sponsorship & Offline Hộ Pháp Card */}
+            <TouchableOpacity
+              style={styles.meritSponsorCard}
+              onPress={() => setSponsorModalVisible(true)}
+              activeOpacity={0.88}
+            >
+              <Text style={[styles.meritSponsorTitle, { fontSize: fs(16) }]}>
+                🙏 Hộ Trì Duy Trì Máy Chủ &amp; Ấn Tống Kinh Sách
+              </Text>
+              <Text style={[styles.meritSponsorDesc, { fontSize: fs(13) }]}>
+                Mỗi đóng góp tùy tâm giúp hàng chục ngàn Phật tử cao tuổi được nghe kinh, đọc sách chữ to miễn phí suốt đời không quảng cáo.
+              </Text>
+              <View style={styles.meritSponsorBtn}>
+                <Text style={styles.meritSponsorBtnText}>Gieo Duyên Hộ Trì &amp; Xem Bảng Công Đức</Text>
+              </View>
+            </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.trackCardEmerald}
@@ -2048,45 +2140,60 @@ export default function App() {
               </View>
             </View>
 
-            {/* Big Senior-Friendly Transport Controls: Prev | -15s | PLAY/PAUSE | +15s | Next */}
+            {/* Big Senior-Friendly Transport Controls: Bài trước | Lùi 15s | ĐANG PHÁT / TẠM DỪNG | Tua 15s | Bài tiếp */}
             <View style={styles.fullTransportRow}>
-              <TouchableOpacity style={styles.transportSideBtn} onPress={playPrevTrack}>
-                <Ionicons name="play-skip-back" size={24} color="#e7f3ec" />
+              <TouchableOpacity style={styles.transportSeekBtn} onPress={playPrevTrack}>
+                <View style={styles.transportSideBtn}>
+                  <Ionicons name="play-skip-back" size={22} color="#e7f3ec" />
+                </View>
+                <Text style={styles.transportSeekLabel}>Bài trước</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={styles.transportSeekBtn}
                 onPress={() => seekRelative(-15)}
               >
-                <MaterialCommunityIcons name="rewind-15" size={28} color="#f5d47a" />
+                <View style={styles.transportSideBtn}>
+                  <MaterialCommunityIcons name="rewind-15" size={26} color="#f5d47a" />
+                </View>
                 <Text style={styles.transportSeekLabel}>Lùi 15s</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={styles.transportMainPlayBtn}
+                style={styles.transportSeekBtn}
                 onPress={() => {
                   Haptics.selectionAsync().catch(() => {});
                   if (status.playing) player.pause();
                   else player.play();
                 }}
               >
-                <Ionicons
-                  name={status.playing ? 'pause' : 'play'}
-                  size={34}
-                  color="#132a1f"
-                />
+                <View style={styles.transportMainPlayBtn}>
+                  <Ionicons
+                    name={status.playing ? 'pause' : 'play'}
+                    size={34}
+                    color="#132a1f"
+                  />
+                </View>
+                <Text style={[styles.transportSeekLabel, { color: '#f5d47a', fontWeight: '800' }]}>
+                  {status.playing ? 'Tạm dừng' : 'Phát ngay'}
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={styles.transportSeekBtn}
                 onPress={() => seekRelative(15)}
               >
-                <MaterialCommunityIcons name="fast-forward-15" size={28} color="#f5d47a" />
+                <View style={styles.transportSideBtn}>
+                  <MaterialCommunityIcons name="fast-forward-15" size={26} color="#f5d47a" />
+                </View>
                 <Text style={styles.transportSeekLabel}>Tua 15s</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.transportSideBtn} onPress={playNextTrack}>
-                <Ionicons name="play-skip-forward" size={24} color="#e7f3ec" />
+              <TouchableOpacity style={styles.transportSeekBtn} onPress={playNextTrack}>
+                <View style={styles.transportSideBtn}>
+                  <Ionicons name="play-skip-forward" size={22} color="#e7f3ec" />
+                </View>
+                <Text style={styles.transportSeekLabel}>Bài tiếp</Text>
               </TouchableOpacity>
             </View>
 
@@ -2228,6 +2335,65 @@ export default function App() {
               onPress={() => setMeritModalVisible(false)}
             >
               <Text style={styles.modalCloseBtnText}>Hoan Hỷ Khép Kinh 🙏</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+      {/* ===================================================================== */}
+      {/* MODAL: THỈNH PHÁP KHÍ & GIEO DUYÊN ẤN TỐNG (HIGH-CONVERSION HUB)      */}
+      {/* ===================================================================== */}
+      <Modal
+        visible={sponsorModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSponsorModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: '86%' }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { fontSize: fs(18) }]}>
+                🪷 Thỉnh Pháp Khí &amp; Hộ Trì Tam Bảo
+              </Text>
+              <TouchableOpacity onPress={() => setSponsorModalVisible(false)}>
+                <Ionicons name="close-circle" size={28} color="#f5d47a" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={[styles.modalBodyText, { fontSize: fs(13.5), marginBottom: 12 }]}>
+                Để giữ sự thanh tịnh tuyệt đối cho người nghe kinh, ứng dụng Nghe Phật không bật quảng cáo banner. Kinh phí duy trì máy chủ đến từ các vật phẩm trợ duyên và lòng hảo tâm ấn tống của quý Phật tử:
+              </Text>
+
+              {DHARMA_GIFTS.map((g) => (
+                <TouchableOpacity
+                  key={g.id}
+                  style={styles.dharmaGiftCard}
+                  onPress={() => Linking.openURL(g.url)}
+                  activeOpacity={0.85}
+                >
+                  <Image source={g.thumb} style={styles.trackThumbEmerald} />
+                  <View style={styles.trackInfoEmerald}>
+                    <Text style={styles.bookCategoryTag}>
+                      {g.tag} · {g.price}
+                    </Text>
+                    <Text style={[styles.trackTitleEmerald, { fontSize: fs(14) }]}>
+                      {g.title}
+                    </Text>
+                    <Text style={[styles.trackDurEmerald, { fontSize: fs(12) }]} numberOfLines={2}>
+                      {g.subtitle}
+                    </Text>
+                  </View>
+                  <View style={styles.giftCtaPill}>
+                    <Text style={styles.giftCtaPillText}>{g.cta}</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            <TouchableOpacity
+              style={[styles.modalCloseBtn, { marginTop: 10 }]}
+              onPress={() => setSponsorModalVisible(false)}
+            >
+              <Text style={styles.modalCloseBtnText}>Đóng cửa sổ</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -3393,6 +3559,199 @@ const styles = StyleSheet.create({
   modalCloseBtnText: {
     color: '#162c21',
     fontSize: 15,
+    fontWeight: '800',
+  },
+  headerActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#193d2d',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#487861',
+  },
+  headerActionPillText: {
+    color: '#f5d47a',
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  heroLyricsPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#f5d47a',
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 16,
+  },
+  heroLyricsPillBtnText: {
+    color: '#142b20',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  heroQuickBtnRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 6,
+    marginTop: 10,
+  },
+  heroQuickChip: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 38, 28, 0.85)',
+    paddingVertical: 7,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#487a61',
+    alignItems: 'center',
+  },
+  heroQuickChipText: {
+    color: '#f5d47a',
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  homeSponsorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#193f2e',
+    borderRadius: 18,
+    padding: 13,
+    marginTop: 12,
+    borderWidth: 1.5,
+    borderColor: '#d9be6b',
+    gap: 10,
+  },
+  homeSponsorIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: 'rgba(245, 212, 122, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  homeSponsorTitle: {
+    color: '#f5d47a',
+    fontSize: 14,
+    fontWeight: '800',
+    marginBottom: 2,
+  },
+  homeSponsorSub: {
+    color: '#d4e8dc',
+    fontSize: 12,
+  },
+  homeSponsorCtaPill: {
+    backgroundColor: '#f5d47a',
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 14,
+  },
+  homeSponsorCtaText: {
+    color: '#142b20',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  trackActionPillCream: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#e2cf9f',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#bda369',
+    marginLeft: 6,
+  },
+  trackActionPillCreamText: {
+    color: '#173325',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  trackFavPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#1f4937',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#487861',
+    marginLeft: 6,
+  },
+  trackFavPillActive: {
+    backgroundColor: '#f5d47a',
+    borderColor: '#f5d47a',
+  },
+  trackFavPillText: {
+    color: '#f5d47a',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  trackFavPillTextActive: {
+    color: '#152b20',
+    fontWeight: '800',
+  },
+  bookReadActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: '#f5d47a',
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 14,
+    marginLeft: 8,
+  },
+  bookReadActionPillText: {
+    color: '#152b20',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  giftCtaPill: {
+    backgroundColor: '#f5d47a',
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 14,
+    marginLeft: 8,
+  },
+  giftCtaPillText: {
+    color: '#142b20',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  meritSponsorCard: {
+    backgroundColor: '#1a3f2e',
+    borderRadius: 18,
+    padding: 16,
+    marginTop: 6,
+    marginBottom: 14,
+    borderWidth: 1.5,
+    borderColor: '#f5d47a',
+  },
+  meritSponsorTitle: {
+    color: '#f5d47a',
+    fontSize: 16,
+    fontWeight: '800',
+    fontFamily: SERIF_FONT,
+    marginBottom: 6,
+  },
+  meritSponsorDesc: {
+    color: '#e5f2ea',
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 12,
+  },
+  meritSponsorBtn: {
+    backgroundColor: '#f5d47a',
+    paddingVertical: 11,
+    borderRadius: 14,
+    alignItems: 'center',
+  },
+  meritSponsorBtnText: {
+    color: '#142b20',
+    fontSize: 13.5,
     fontWeight: '800',
   },
 });
