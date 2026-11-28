@@ -363,7 +363,7 @@ export default function App() {
   const [readerTheme, setReaderTheme] = useState<'emerald' | 'sepia' | 'night'>('sepia'); // Mặc định trang giấy kinh vàng ấm dịu mắt
   const [autoScrollReader, setAutoScrollReader] = useState<boolean>(false);
   const [bookmarkedBooks, setBookmarkedBooks] = useState<Record<number, number>>({});
-  const readerScrollRef = useRef<ScrollView | null>(null);
+  const readerScrollRef = useRef<any>(null);
   const readerScrollYRef = useRef<number>(0);
 
   // 108 Mala Beads & Wooden Fish Chanting state
