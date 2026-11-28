@@ -233,47 +233,47 @@ const FALLBACK_TRACKS: MusicTrack[] = [
   },
 ];
 
-// --- TASTEFUL DHARMA MONETIZATION CARDS (REPLACING INTRUSIVE BOTTOM BANNER ADS) ---
+// --- 100% PURE DIGITAL DHARMA PACKAGES (0% INVENTORY, 0% SHIPPING, 100% AUTOMATED MARGIN) ---
 const DHARMA_GIFTS: DharmaAffiliateGift[] = [
   {
-    id: 'may-nghe-kinh',
-    title: 'Đài Pháp Âm & Máy Nghe Kinh Chữ To Cho Cha Mẹ',
-    subtitle: 'Loa ấm rõ, pin 30 giờ, bấm phím số chọn ngay 200 bài Kinh & Nhạc Thiền đã chép sẵn',
-    tag: 'Quà Hiếu Đạo · Bán Chạy',
-    price: '390.000đ',
-    cta: 'Thỉnh ngay',
+    id: 'goi-ho-phap-offline-tron-doi',
+    title: 'Gói Phật Tử Hộ Pháp · Tải Toàn Bộ Kinh & Nhạc Offline Trọn Đời',
+    subtitle: 'Tải trọn bộ 108 bài Thiền khúc 432Hz Lossless & 231 bài Kinh vào bộ nhớ máy để nghe khi không có mạng Wifi/4G',
+    tag: 'Gói Số Bán Chạy · Trọn Đời',
+    price: '199.000đ',
+    cta: 'Mở khóa',
+    url: 'https://nghephat.com/thien-khuc',
+    thumb: IMG_THUMB_LOTUS,
+  },
+  {
+    id: 'file-200-bai-chep-the-nho-usb',
+    title: 'Trọn Bộ File Gốc 200 Bài Kinh & Nhạc Thiền 432Hz (Tải Về USB / Đài)',
+    subtitle: 'Bộ file MP3 320kbps đánh sẵn thứ tự 001–200 kèm danh mục chữ to để bạn tự chép vào USB/Thẻ nhớ đài nghe kinh tặng Cha Mẹ',
+    tag: 'Sản Phẩm Số · Tải Ngay',
+    price: '99.000đ',
+    cta: 'Nhận bộ file',
     url: 'https://nghephat.com/thien-khuc',
     thumb: IMG_THUMB_BUDDHA,
   },
   {
-    id: 'chuoi-hat-108',
-    title: 'Tràng Hạt Gỗ Trầm Hương Tự Nhiên 108 Hạt',
-    subtitle: 'Hương trầm dịu nhẹ định tâm khi tụng kinh, lần chuỗi và hành thiền mỗi ngày',
-    tag: 'Pháp Khí Hộ Thân',
-    price: '280.000đ',
-    cta: 'Thỉnh pháp khí',
-    url: 'https://nghephat.com',
-    thumb: IMG_THUMB_CANDLE,
-  },
-  {
-    id: 'den-hoa-sen',
-    title: 'Đèn Hoa Sen Lưu Ly & Lư Xông Trầm Bàn Phật',
-    subtitle: 'Ánh sáng vàng ấm trang nghiêm cho không gian thờ Phật và góc thiền gia đình',
-    tag: 'Trang Nghiêm Bàn Phật',
-    price: '450.000đ',
-    cta: 'Xem chi tiết',
-    url: 'https://nghephat.com',
-    thumb: IMG_THUMB_LOTUS,
-  },
-  {
-    id: 'kinh-sach-chu-to',
-    title: 'Bộ Kinh Nhật Tụng & Kinh Địa Tạng Bản Chữ To',
-    subtitle: 'Giấy vàng chống lóa, chữ in to rõ ràng cho người cao tuổi tụng đọc tại gia',
-    tag: 'Ấn Tống & Thỉnh Kinh',
-    price: '150.000đ',
-    cta: 'Thỉnh kinh sách',
+    id: 'ebook-pdf-kinh-nhat-tung-chu-to',
+    title: 'Bộ Sách Điện Tử PDF Kinh Nhật Tụng & Địa Tạng Bản Chữ Siêu To',
+    subtitle: '12 quyển Ebook PDF dàn trang giấy vàng chống lóa, đọc offline trên iPad/Điện thoại hoặc tự in tại nhà cho người cao tuổi',
+    tag: 'Ebook Chữ To · 12 Quyển',
+    price: '69.000đ',
+    cta: 'Tải Ebook',
     url: 'https://nghephat.com',
     thumb: IMG_THUMB_LOTUS_PINK,
+  },
+  {
+    id: 'so-vang-cau-an-an-tong-so',
+    title: 'Ghi Danh Sổ Vàng Công Đức & Cầu An Gia Đạo Trên Máy Chủ Nghe Phật',
+    subtitle: 'Lưu danh hiệu công đức & lời cầu an gia đình trên hệ thống, đồng thời trợ duyên máy chủ phát kinh miễn phí 100% không quảng cáo',
+    tag: 'Hộ Trì Máy Chủ · 1 Năm',
+    price: '49.000đ / tháng',
+    cta: 'Hộ trì ngay',
+    url: 'https://nghephat.com',
+    thumb: IMG_THUMB_CANDLE,
   },
 ];
 
@@ -1172,7 +1172,7 @@ export default function App() {
             </TouchableOpacity>
           </View>
 
-          {/* Tasteful Home Monetization Card: Thỉnh Đài Nghe Kinh & Hộ Trì Ấn Tống */}
+          {/* Tasteful Home Digital Monetization Card: Gói Tải Offline & Bộ File 200 Bài Kinh Số */}
           <TouchableOpacity
             style={styles.homeSponsorBanner}
             activeOpacity={0.88}
@@ -1183,14 +1183,14 @@ export default function App() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.homeSponsorTitle, { fontSize: fs(14.5) }]}>
-                Thỉnh Đài Nghe Kinh Chữ To &amp; Gieo Duyên Ấn Tống
+                Tải Trọn Bộ 200 Bài Kinh Offline &amp; Hộ Trì Máy Chủ
               </Text>
               <Text style={[styles.homeSponsorSub, { fontSize: fs(12) }]}>
-                Quà hiếu đạo tặng Cha Mẹ · Hộ trì App 100% không quảng cáo
+                Nghe không cần mạng Wifi/4G · Bộ file gốc MP3 &amp; Ebook chữ to
               </Text>
             </View>
             <View style={styles.homeSponsorCtaPill}>
-              <Text style={styles.homeSponsorCtaText}>Xem ngay</Text>
+              <Text style={styles.homeSponsorCtaText}>Mở khóa</Text>
             </View>
           </TouchableOpacity>
         </ScrollView>
@@ -1958,12 +1958,12 @@ export default function App() {
               <Ionicons name="chevron-forward" size={20} color="#9ab6a7" />
             </TouchableOpacity>
 
-            {/* TASTEFUL DHARMA MONETIZATION SECTION (Replaces intrusive bottom banner ads!) */}
+            {/* TASTEFUL DIGITAL DHARMA MONETIZATION SECTION (100% Digital Products — Zero Inventory) */}
             <Text style={[styles.sectionHeaderGold, { fontSize: fs(17) }]}>
-              🪷 Pháp Khí Trợ Duyên &amp; Quà Hiếu Đạo
+              🪷 Gói Nội Dung Số &amp; Tải Kinh Offline (Không Cần Mạng)
             </Text>
             <Text style={[styles.sectionSubMuted, { fontSize: fs(13) }]}>
-              Nghe Phật cam kết 100% không chèn quảng cáo banner làm phiền giờ nghe kinh. Bạn có thể thỉnh Đài nghe kinh chữ to tặng Cha Mẹ hoặc gieo duyên ấn tống duy trì máy chủ:
+              Nghe Phật cam kết 100% không chèn quảng cáo banner làm phiền giờ nghe kinh. Bạn có thể nâng cấp gói Tải Offline không cần mạng, tải Bộ 200 File MP3 gốc chép USB, hoặc Ebook PDF chữ siêu to:
             </Text>
 
             {DHARMA_GIFTS.map((g) => (
@@ -2416,8 +2416,8 @@ export default function App() {
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { fontSize: fs(18), flex: 1 }]}>
                 {selectedGiftOrder
-                  ? '🪷 Đặt Thỉnh Pháp Khí Tận Nhà'
-                  : '🙏 Sổ Vàng Công Đức & Ấn Tống'}
+                  ? '🪷 Mở Khóa Gói Nội Dung Số & Offline'
+                  : '🙏 Sổ Vàng Công Đức & Hộ Trì Máy Chủ'}
               </Text>
               <TouchableOpacity onPress={() => setSponsorModalVisible(false)}>
                 <Ionicons name="close-circle" size={28} color="#f5d47a" />
@@ -2425,7 +2425,7 @@ export default function App() {
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              {/* Mode Switch Tabs inside Modal: Thỉnh Pháp Khí vs Ghi Danh Công Đức */}
+              {/* Mode Switch Tabs inside Modal: Gói Nội Dung Số vs Ghi Danh Công Đức */}
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
                 <TouchableOpacity
                   style={[
@@ -2445,7 +2445,7 @@ export default function App() {
                       orderKind === 'order' && styles.filterPillTextGold,
                     ]}
                   >
-                    📦 Thỉnh Pháp Khí
+                    📲 Gói Nội Dung Số
                   </Text>
                 </TouchableOpacity>
 
@@ -2467,14 +2467,14 @@ export default function App() {
                       orderKind === 'merit' && styles.filterPillTextGold,
                     ]}
                   >
-                    🙏 Ghi Danh Ấn Tống
+                    🙏 Hộ Trì Máy Chủ
                   </Text>
                 </TouchableOpacity>
               </View>
 
               {orderKind === 'order' && (
                 <>
-                  {/* Horizontal selector to switch between the 4 physical gifts right inside the modal */}
+                  {/* Horizontal selector to switch between the 4 digital products right inside the modal */}
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
                     {DHARMA_GIFTS.map((g) => {
                       const isSel = selectedGiftOrder?.id === g.id;
@@ -2504,13 +2504,13 @@ export default function App() {
                       <Image source={selectedGiftOrder.thumb} style={styles.trackThumbEmerald} />
                       <View style={styles.trackInfoEmerald}>
                         <Text style={styles.bookCategoryTag}>
-                          {selectedGiftOrder.tag} · Giá thỉnh: {selectedGiftOrder.price}
+                          {selectedGiftOrder.tag} · Phí nâng cấp: {selectedGiftOrder.price}
                         </Text>
                         <Text style={[styles.trackTitleEmerald, { fontSize: fs(14.5) }]}>
                           {selectedGiftOrder.title}
                         </Text>
                         <Text style={[styles.trackDurEmerald, { fontSize: fs(12) }]}>
-                          Giao tận nhà toàn quốc · Kiểm tra trước khi thanh toán (COD)
+                          Sản phẩm số kích hoạt ngay · Không cần vận chuyển
                         </Text>
                       </View>
                     </View>
@@ -2522,18 +2522,18 @@ export default function App() {
                 <View style={styles.dharmaGiftCard}>
                   <Image source={IMG_THUMB_LOTUS} style={styles.trackThumbEmerald} />
                   <View style={styles.trackInfoEmerald}>
-                    <Text style={styles.bookCategoryTag}>Hộ Trì Tam Bảo &amp; Cầu An Gia Đạo</Text>
+                    <Text style={styles.bookCategoryTag}>Hộ Trì Máy Chủ &amp; Cầu An Gia Đạo</Text>
                     <Text style={[styles.trackTitleEmerald, { fontSize: fs(14.5) }]}>
-                      Ghi Danh Sổ Vàng Công Đức &amp; Ấn Tống Kinh Sách Chữ To
+                      Ghi Danh Sổ Vàng Công Đức &amp; Duy Trì Máy Chủ Nghe Phật
                     </Text>
                     <Text style={[styles.trackDurEmerald, { fontSize: fs(12) }]}>
-                      Để lại Pháp danh và lời cầu nguyện, ban biên tập sẽ gửi hướng dẫn ấn tống &amp; ghi danh công đức trực tiếp qua Zalo/SĐT của bạn.
+                      Để lại Pháp danh và lời cầu nguyện, hệ thống sẽ kích hoạt quyền lợi Hộ Pháp &amp; gửi xác nhận trực tiếp qua Zalo/Email của bạn.
                     </Text>
                   </View>
                 </View>
               )}
 
-              {/* IN-APP FORM INPUTS */}
+              {/* IN-APP DIGITAL ACTIVATION INPUTS */}
               <View style={{ gap: 10, marginTop: 4 }}>
                 <TextInput
                   style={[styles.inAppInput, { fontSize: fs(14) }]}
@@ -2544,7 +2544,7 @@ export default function App() {
                 />
                 <TextInput
                   style={[styles.inAppInput, { fontSize: fs(14) }]}
-                  placeholder="Số điện thoại / Zalo liên hệ (*)"
+                  placeholder="Số điện thoại Zalo nhận Link Tải / Mã Kích Hoạt (*)"
                   placeholderTextColor="#89a899"
                   keyboardType="phone-pad"
                   value={orderPhone}
@@ -2554,8 +2554,8 @@ export default function App() {
                   style={[styles.inAppInput, { fontSize: fs(14) }]}
                   placeholder={
                     orderKind === 'order'
-                      ? 'Địa chỉ nhận pháp khí tận nhà (Số nhà, Phường/Xã, Tỉnh/TP)'
-                      : 'Tên gia chủ / người thân muốn hồi hướng cầu an'
+                      ? 'Email nhận Bộ File MP3 432Hz & Ebook PDF Chữ To (nếu có)'
+                      : 'Tên gia chủ / người thân muốn ghi danh hồi hướng cầu an'
                   }
                   placeholderTextColor="#89a899"
                   value={orderAddress}
@@ -2565,8 +2565,8 @@ export default function App() {
                   style={[styles.inAppInput, { fontSize: fs(14), minHeight: 62 }]}
                   placeholder={
                     orderKind === 'order'
-                      ? 'Ghi chú thêm (Ví dụ: Chép sẵn bài Chú Đại Bi + Kinh Địa Tạng cho mẹ...)'
-                      : 'Lời phát nguyện ấn tống kinh sách / hộ trì máy chủ...'
+                      ? 'Ghi chú thêm (Ví dụ: Cần bộ file chép USB cho mẹ nghe kinh Địa Tạng...)'
+                      : 'Lời phát nguyện ấn tống số / hộ trì máy chủ...'
                   }
                   placeholderTextColor="#89a899"
                   multiline
@@ -2589,10 +2589,10 @@ export default function App() {
                 >
                   <Text style={[styles.modalCloseBtnText, { fontSize: fs(15) }]}>
                     {orderSubmitting
-                      ? 'Đang gửi thông tin...'
+                      ? 'Đang kích hoạt...'
                       : orderKind === 'order'
-                      ? `✅ Xác Nhận Đặt Thỉnh (${selectedGiftOrder?.price || '390.000đ'})`
-                      : '🙏 Gửi Ghi Danh Công Đức & Cầu An'}
+                      ? `✅ Nhận Gói Số & Link Tải Ngay (${selectedGiftOrder?.price || '199.000đ'})`
+                      : '🙏 Gửi Ghi Danh Sổ Vàng Công Đức'}
                   </Text>
                 </TouchableOpacity>
               </View>
