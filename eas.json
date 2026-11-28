@@ -32,6 +32,7 @@
   "submit": {
     "testflight": {
       "ios": {
+        "ascAppId": "6840239081",
         "appleTeamId": "F7Q54BAFR9",
         "ascApiKeyPath": "D:/keys/AuthKey_VHNVTX4YK5.p8",
         "ascApiKeyIssuerId": "206e0a74-8710-4b82-83cf-7daa72b7c353",
