@@ -869,6 +869,7 @@ export default function App() {
   const [calendarNotes, setCalendarNotes] = useState<Record<string, string>>({});
   const [noteInputText, setNoteInputText] = useState<string>('');
   const [noteSavedBanner, setNoteSavedBanner] = useState<string>('');
+  const [noteModalVisible, setNoteModalVisible] = useState<boolean>(false);
 
   // 30-Minute Daily Free Listening Quota & "Nghe Phật Plus" VIP State
   const [dailyUsedSec, setDailyUsedSec] = useState<number>(0);
@@ -1196,14 +1197,28 @@ export default function App() {
     }
   };
 
-  const selectLunarDay = (info: LunarDayInfo) => {
+  const selectLunarDay = (info: LunarDayInfo, openEditorIfSame: boolean = false) => {
     Haptics.selectionAsync().catch(() => {});
+    if (openEditorIfSame && info.dateKey === selectedLunarDate.dateKey) {
+      setNoteInputText(calendarNotes[info.dateKey] || '');
+      setNoteModalVisible(true);
+      return;
+    }
     setSelectedLunarDate(info);
     setNoteInputText(calendarNotes[info.dateKey] || '');
     setNoteSavedBanner('');
   };
 
-  const saveLunarDayNote = (customText?: string) => {
+  const openLunarNoteEditor = (info?: LunarDayInfo) => {
+    Haptics.selectionAsync().catch(() => {});
+    const target = info || selectedLunarDate;
+    if (info) setSelectedLunarDate(info);
+    setNoteInputText(calendarNotes[target.dateKey] || '');
+    setNoteSavedBanner('');
+    setNoteModalVisible(true);
+  };
+
+  const saveLunarDayNote = (customText?: string, closeAfter: boolean = false) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     const textToSave = (customText !== undefined ? customText : noteInputText).trim();
     if (customText !== undefined) setNoteInputText(textToSave);
@@ -1222,6 +1237,9 @@ export default function App() {
         ? `✅ Đã lưu ghi chú ngày ${selectedLunarDate.solarDay}/${selectedLunarDate.solarMonth} (Âm: ${selectedLunarDate.lunarDay}/${selectedLunarDate.lunarMonth})`
         : 'Đã xóa ghi chú ngày này.'
     );
+    if (closeAfter) {
+      setNoteModalVisible(false);
+    }
   };
 
   // Hands-free Auto-scroll Reader
@@ -2719,14 +2737,16 @@ export default function App() {
             </ScrollView>
           )}
 
-          {/* SUB-TAB 2: LỊCH ÂM DƯƠNG VIỆT NAM & SỔ GHI CHÚ */}
+          {/* SUB-TAB 2: LỊCH ÂM DƯƠNG VIỆT NAM & SỔ GHI CHÚ (CHUẨN TAPTESTER CALENDAR!) */}
           {practiceSubTab === 'calendar' && (() => {
             const now = new Date();
+            const todayInfo = convertSolarToLunar(now.getDate(), now.getMonth() + 1, now.getFullYear());
             const targetDate = new Date(now.getFullYear(), now.getMonth() + calMonthOffset, 1);
             const viewYear = targetDate.getFullYear();
             const viewMonth = targetDate.getMonth() + 1;
             const daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
-            const firstWeekday = (new Date(viewYear, viewMonth - 1, 1).getDay() + 6) % 7;
+            const weekStart = weekStartMonday ? 1 : 0;
+            const firstWeekday = (new Date(viewYear, viewMonth - 1, 1).getDay() - weekStart + 7) % 7;
 
             const dayCells: Array<LunarDayInfo | null> = [];
             for (let i = 0; i < firstWeekday; i++) dayCells.push(null);
@@ -2734,232 +2754,560 @@ export default function App() {
               dayCells.push(convertSolarToLunar(d, viewMonth, viewYear));
             }
             const savedKeys = Object.keys(calendarNotes).sort().reverse();
+            const selectedNoteText = calendarNotes[selectedLunarDate.dateKey] || '';
+            const isSelectedChay = selectedLunarDate.isNhiTrai || selectedLunarDate.isTuTrai;
+            const weekdayHeaders = weekStartMonday
+              ? ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+              : ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
             return (
               <ScrollView contentContainerStyle={styles.musicListScroll} showsVerticalScrollIndicator={false}>
-                <View style={[styles.lunarHeroCard, { backgroundColor: c.card, borderColor: c.brand }]}>
-                  <View style={styles.lunarHeroColumns}>
-                    <View style={styles.lunarHeroBox}>
-                      <Text style={{ color: c.sub, fontWeight: '800', fontSize: fs(12) }}>DƯƠNG LỊCH</Text>
-                      <Text style={[styles.lunarHeroBigNum, { color: c.text, fontSize: fs(30) }]}>
-                        {selectedLunarDate.solarDay}/{selectedLunarDate.solarMonth}
+                {/* 1. TAPTESTER MONTH CALENDAR CARD */}
+                <View style={[styles.calendarGridCard, { backgroundColor: c.card, borderColor: c.line, padding: 14 }]}>
+                  {/* Month Header: "Tháng 11 năm 2026" + < > + Hôm nay + (+) */}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: c.text, fontSize: fs(19), fontWeight: '800' }}>
+                        Tháng {viewMonth} năm {viewYear}
                       </Text>
-                      <Text style={{ color: c.sub, fontSize: fs(12) }}>Năm {selectedLunarDate.solarYear}</Text>
-                    </View>
-
-                    <View style={[styles.lunarDividerVert, { backgroundColor: c.line }]} />
-
-                    <View style={styles.lunarHeroBox}>
-                      <Text style={{ color: c.brand, fontWeight: '800', fontSize: fs(12) }}>ÂM LỊCH</Text>
-                      <Text style={[styles.lunarHeroBigNum, { color: c.brand, fontSize: fs(30) }]}>
-                        {selectedLunarDate.lunarDay === 1
-                          ? `Mùng 1/${selectedLunarDate.lunarMonth}`
-                          : selectedLunarDate.lunarDay === 15
-                          ? `Rằm 15/${selectedLunarDate.lunarMonth}`
-                          : `${selectedLunarDate.lunarDay}/${selectedLunarDate.lunarMonth}`}
-                      </Text>
-                      <Text style={{ color: c.sub, fontSize: fs(12) }}>
-                        Ngày {selectedLunarDate.canChiDay} · Năm {selectedLunarDate.canChiYear}
+                      <Text style={{ color: c.sub, fontSize: fs(12), marginTop: 2 }}>
+                        Năm {selectedLunarDate.canChiYear} · Chạm chọn ngày để xem &amp; ghi chú
                       </Text>
                     </View>
-                  </View>
 
-                  {!!selectedLunarDate.buddhistHoliday && (
-                    <View style={[styles.lunarHolidayBadge, { backgroundColor: c.brandSoft, borderColor: c.brand }]}>
-                      <Text style={{ color: c.brand, fontWeight: '800', fontSize: fs(13.5), textAlign: 'center' }}>
-                        🪷 {selectedLunarDate.buddhistHoliday}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-
-                <View style={[styles.calendarGridCard, { backgroundColor: c.card, borderColor: c.line }]}>
-                  <View style={styles.calMonthHeader}>
                     <TouchableOpacity
-                      style={[styles.calNavBtn, { backgroundColor: c.brandSoft, borderColor: c.line }]}
                       onPress={() => {
                         Haptics.selectionAsync().catch(() => {});
                         setCalMonthOffset(calMonthOffset - 1);
                       }}
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 18,
+                        backgroundColor: c.bg,
+                        borderWidth: 1,
+                        borderColor: c.line,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        marginRight: 6,
+                      }}
                     >
-                      <Text style={{ color: c.brand, fontSize: 12, fontWeight: '700' }}>◀ Tháng trước</Text>
+                      <Ionicons name="chevron-back" size={18} color={c.text} />
                     </TouchableOpacity>
 
-                    <Text style={[styles.calMonthTitle, { color: c.text, fontSize: fs(16) }]}>
-                      Tháng {viewMonth} / {viewYear}
-                    </Text>
-
                     <TouchableOpacity
-                      style={[styles.calNavBtn, { backgroundColor: c.brandSoft, borderColor: c.line }]}
                       onPress={() => {
                         Haptics.selectionAsync().catch(() => {});
                         setCalMonthOffset(calMonthOffset + 1);
                       }}
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 18,
+                        backgroundColor: c.bg,
+                        borderWidth: 1,
+                        borderColor: c.line,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        marginRight: 8,
+                      }}
                     >
-                      <Text style={{ color: c.brand, fontSize: 12, fontWeight: '700' }}>Tháng sau ▶</Text>
+                      <Ionicons name="chevron-forward" size={18} color={c.text} />
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() => {
+                        Haptics.selectionAsync().catch(() => {});
+                        setCalMonthOffset(0);
+                        selectLunarDay(todayInfo);
+                      }}
+                      style={{
+                        paddingVertical: 7,
+                        paddingHorizontal: 13,
+                        borderRadius: 999,
+                        backgroundColor: c.brandSoft,
+                      }}
+                    >
+                      <Text style={{ color: c.brand, fontWeight: '800', fontSize: fs(12.5) }}>Hôm nay</Text>
                     </TouchableOpacity>
                   </View>
 
+                  {/* Weekday Row */}
                   <View style={styles.calWeekHeaderRow}>
-                    {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((w) => (
-                      <Text key={w} style={{ width: '13.5%', textAlign: 'center', color: c.brand, fontWeight: '700', fontSize: fs(12) }}>
+                    {weekdayHeaders.map((w) => (
+                      <Text
+                        key={w}
+                        style={{
+                          width: '14.28%',
+                          textAlign: 'center',
+                          color: c.muted,
+                          fontWeight: '700',
+                          fontSize: fs(12),
+                          paddingVertical: 4,
+                        }}
+                      >
                         {w}
                       </Text>
                     ))}
                   </View>
 
+                  {/* Calendar Day Cells (Solar big on top, Lunar clear underneath, dots below) */}
                   <View style={styles.calDaysWrap}>
                     {dayCells.map((info, idx) => {
                       if (!info) return <View key={`empty-${idx}`} style={styles.calDayCellEmpty} />;
                       const isSelected = info.dateKey === selectedLunarDate.dateKey;
+                      const isToday = info.dateKey === todayInfo.dateKey;
                       const hasNote = !!calendarNotes[info.dateKey];
                       const isSpecialChay = info.isNhiTrai || info.isTuTrai;
 
                       return (
                         <TouchableOpacity
                           key={info.dateKey}
-                          style={[
-                            styles.calDayCell,
-                            isSpecialChay && { backgroundColor: c.brandSoft, borderColor: c.brand },
-                            isSelected && { backgroundColor: c.brand, borderColor: c.brand },
-                          ]}
-                          onPress={() => selectLunarDay(info)}
-                          activeOpacity={0.8}
+                          style={{
+                            width: '14.28%',
+                            alignItems: 'center',
+                            paddingVertical: 3,
+                          }}
+                          onPress={() => selectLunarDay(info, true)}
+                          activeOpacity={0.75}
                         >
-                          <Text
+                          <View
                             style={{
-                              color: isSelected ? c.onBrand : c.text,
-                              fontWeight: '700',
-                              fontSize: fs(14),
+                              width: 44,
+                              height: 46,
+                              borderRadius: 14,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: isSelected
+                                ? c.brand
+                                : isSpecialChay
+                                ? c.brandSoft
+                                : 'transparent',
+                              borderWidth: isToday && !isSelected ? 1.8 : isSpecialChay && !isSelected ? 1 : 0,
+                              borderColor: c.brand,
                             }}
                           >
-                            {info.solarDay}
-                          </Text>
-                          <Text
-                            style={{
-                              color: isSelected ? c.onBrand : isSpecialChay ? c.brand : c.muted,
-                              fontWeight: isSpecialChay || isSelected ? '800' : '500',
-                              fontSize: fs(10.5),
-                            }}
-                          >
-                            {info.lunarDay === 1
-                              ? `${info.lunarDay}/${info.lunarMonth}`
-                              : info.lunarDay === 15
-                              ? 'Rằm'
-                              : info.lunarDay}
-                          </Text>
-                          {hasNote && <View style={styles.calNoteDot} />}
+                            <Text
+                              style={{
+                                color: isSelected ? c.onBrand : c.text,
+                                fontWeight: isSelected || isToday ? '800' : '600',
+                                fontSize: fs(15),
+                                lineHeight: fs(18),
+                              }}
+                            >
+                              {info.solarDay}
+                            </Text>
+                            <Text
+                              style={{
+                                color: isSelected
+                                  ? c.onBrand
+                                  : isSpecialChay
+                                  ? c.brand
+                                  : c.sub,
+                                fontWeight: isSpecialChay || isSelected ? '800' : '500',
+                                fontSize: fs(10.5),
+                                marginTop: 1,
+                              }}
+                            >
+                              {info.lunarDay === 1
+                                ? `${info.lunarDay}/${info.lunarMonth}`
+                                : info.lunarDay === 15
+                                ? 'Rằm'
+                                : info.lunarDay}
+                            </Text>
+                          </View>
+
+                          {/* TapTester Status Dots Under Cell */}
+                          <View style={{ flexDirection: 'row', gap: 3, height: 7, marginTop: 2, alignItems: 'center' }}>
+                            {isSpecialChay && (
+                              <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: c.brand }} />
+                            )}
+                            {hasNote && (
+                              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#EF4444' }} />
+                            )}
+                            {!!info.buddhistHoliday && (
+                              <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#F59E0B' }} />
+                            )}
+                          </View>
                         </TouchableOpacity>
                       );
                     })}
                   </View>
-                  <Text style={{ color: c.sub, fontSize: fs(11.5), marginTop: 8, textAlign: 'center' }}>
-                    💡 Ô viền màu chủ đạo: Ngày Chay (Mùng 1, 14, Rằm 15, 30 Âm) · Chấm đỏ: Ngày có ghi chú
-                  </Text>
+
+                  {/* TapTester Clean Legend Row */}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'center',
+                      flexWrap: 'wrap',
+                      gap: 16,
+                      marginTop: 10,
+                      paddingTop: 10,
+                      borderTopWidth: StyleSheet.hairlineWidth,
+                      borderTopColor: c.line,
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.brand }} />
+                      <Text style={{ color: c.sub, fontSize: fs(12), fontWeight: '600' }}>
+                        Ngày Chay (Mùng 1, 14, Rằm, 30)
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#EF4444' }} />
+                      <Text style={{ color: c.sub, fontSize: fs(12), fontWeight: '600' }}>Có ghi chú</Text>
+                    </View>
+                  </View>
                 </View>
 
-                <View style={[styles.lunarNoteCard, { backgroundColor: c.card, borderColor: c.line }]}>
-                  <Text style={{ color: c.text, fontWeight: '800', fontSize: fs(16), marginBottom: 4 }}>
-                    📝 Sổ Ghi Chú Ngày {selectedLunarDate.solarDay}/{selectedLunarDate.solarMonth} (Âm: {selectedLunarDate.lunarDay}/{selectedLunarDate.lunarMonth})
-                  </Text>
-                  <Text style={{ color: c.sub, fontSize: fs(12.5), marginBottom: 8 }}>
-                    Chạm chọn gợi ý nhanh hoặc gõ lời nhắc:
-                  </Text>
-
-                  <View style={styles.quickNotesRow}>
-                    {[
-                      '🥗 Ngày ăn chay tịnh tâm',
-                      '🕯️ Ngày giỗ / Cúng gia tiên',
-                      '🏯 Đi chùa lễ Phật & Cầu an',
-                      '📿 Tụng Kinh Địa Tạng / Phổ Môn',
-                    ].map((preset) => (
-                      <TouchableOpacity
-                        key={preset}
-                        style={[styles.quickNoteChip, { backgroundColor: c.brandSoft, borderColor: c.line }]}
-                        onPress={() => saveLunarDayNote(preset)}
-                      >
-                        <Text style={{ color: c.brand, fontWeight: '700', fontSize: fs(12) }}>+ {preset}</Text>
-                      </TouchableOpacity>
-                    ))}
+                {/* 2. SELECTED DAY AGENDA HEADER + "+ THÊM GHI CHÚ" BUTTON (TAPTESTER STYLE) */}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    marginTop: 6,
+                    marginBottom: 10,
+                    paddingHorizontal: 2,
+                  }}
+                >
+                  <View style={{ flex: 1, paddingRight: 10 }}>
+                    <Text style={{ color: c.text, fontSize: fs(18), fontWeight: '800' }}>
+                      {selectedLunarDate.dateKey === todayInfo.dateKey ? 'Hôm nay · ' : ''}
+                      Dương {selectedLunarDate.solarDay}/{selectedLunarDate.solarMonth} · Âm{' '}
+                      {selectedLunarDate.lunarDay === 1
+                        ? `Mùng 1/${selectedLunarDate.lunarMonth}`
+                        : selectedLunarDate.lunarDay === 15
+                        ? `Rằm 15/${selectedLunarDate.lunarMonth}`
+                        : `${selectedLunarDate.lunarDay}/${selectedLunarDate.lunarMonth}`}
+                    </Text>
+                    <Text style={{ color: c.sub, fontSize: fs(12.5), marginTop: 2 }}>
+                      Ngày {selectedLunarDate.canChiDay} · Năm {selectedLunarDate.canChiYear}
+                      {isSelectedChay ? ' · 🥗 Ngày Trai Giới Ăn Chay' : ''}
+                    </Text>
                   </View>
 
-                  <TextInput
-                    style={[
-                      styles.inAppInput,
-                      {
-                        backgroundColor: c.bg,
-                        color: c.text,
-                        borderColor: c.line,
-                        fontSize: fs(14.5),
-                        minHeight: 70,
-                        marginTop: 10,
-                      },
-                    ]}
-                    placeholder="Viết ghi chú của bạn cho ngày này (Ví dụ: Rằm mua hoa cúc vàng cúng Phật, giỗ Ông Nội...)"
-                    placeholderTextColor={c.muted}
-                    multiline
-                    value={noteInputText}
-                    onChangeText={setNoteInputText}
-                  />
+                  <TouchableOpacity
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      backgroundColor: c.brand,
+                      paddingVertical: 10,
+                      paddingHorizontal: 14,
+                      borderRadius: 999,
+                    }}
+                    onPress={() => openLunarNoteEditor(selectedLunarDate)}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons name={selectedNoteText ? 'create-outline' : 'add'} size={18} color={c.onBrand} />
+                    <Text style={{ color: c.onBrand, fontWeight: '800', fontSize: fs(13.5) }}>
+                      {selectedNoteText ? 'Sửa ghi chú' : 'Thêm ghi chú'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
 
-                  {!!noteSavedBanner && (
-                    <View style={[styles.orderSuccessBox, { backgroundColor: c.brandSoft, borderColor: c.brand, marginTop: 8 }]}>
-                      <Text style={{ color: c.brand, fontWeight: '700', fontSize: fs(13) }}>{noteSavedBanner}</Text>
+                {/* 3. SELECTED DAY AGENDA CARD (CLEAN & EASY TO READ LIKE TAPTESTER) */}
+                <View
+                  style={{
+                    backgroundColor: c.card,
+                    borderRadius: 16,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: c.line,
+                    padding: 14,
+                    marginBottom: 14,
+                  }}
+                >
+                  {/* Buddhist Holiday or Fasting Day automatic reminder row */}
+                  {(!!selectedLunarDate.buddhistHoliday || isSelectedChay) && (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 12,
+                        paddingBottom: 12,
+                        marginBottom: 12,
+                        borderBottomWidth: StyleSheet.hairlineWidth,
+                        borderBottomColor: c.line,
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 42,
+                          height: 42,
+                          borderRadius: 21,
+                          backgroundColor: c.brandSoft,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Text style={{ fontSize: 20 }}>🪷</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: c.text, fontWeight: '700', fontSize: fs(15) }}>
+                          {selectedLunarDate.buddhistHoliday ||
+                            (selectedLunarDate.lunarDay === 1
+                              ? 'Ngày Mùng 1 Âm Lịch — Ngày Chay Tịnh Tâm'
+                              : selectedLunarDate.lunarDay === 15
+                              ? 'Ngày Rằm 15 Âm Lịch — Ngày Chay & Tụng Kinh'
+                              : `Ngày Trai Giới (${selectedLunarDate.lunarDay} Âm lịch)`)}
+                        </Text>
+                        <Text style={{ color: c.sub, fontSize: fs(12.5), marginTop: 2 }}>
+                          Nên ăn chay, niệm Phật, tụng kinh và hồi hướng công đức
+                        </Text>
+                      </View>
                     </View>
                   )}
 
-                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-                    <TouchableOpacity
-                      style={[styles.modalCloseBtn, { flex: 1, backgroundColor: c.brand }]}
-                      onPress={() => saveLunarDayNote()}
-                    >
-                      <Text style={{ color: c.onBrand, fontWeight: '800', fontSize: fs(14.5) }}>
-                        💾 Lưu Ghi Chú Ngày Này
-                      </Text>
-                    </TouchableOpacity>
-                    {!!calendarNotes[selectedLunarDate.dateKey] && (
+                  {/* User's Saved Note for This Selected Day */}
+                  {selectedNoteText ? (
+                    <View>
                       <TouchableOpacity
-                        style={[styles.modalCloseBtn, { backgroundColor: c.dangerSoft, paddingHorizontal: 14 }]}
-                        onPress={() => saveLunarDayNote('')}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'flex-start',
+                          gap: 12,
+                          paddingVertical: 4,
+                        }}
+                        onPress={() => openLunarNoteEditor(selectedLunarDate)}
+                        activeOpacity={0.8}
                       >
-                        <Text style={{ color: c.danger, fontWeight: '700', fontSize: fs(13.5) }}>Xóa</Text>
+                        <View
+                          style={{
+                            width: 42,
+                            height: 42,
+                            borderRadius: 21,
+                            backgroundColor: c.brandSoft,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Ionicons name="document-text" size={21} color={c.brand} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: c.brand, fontWeight: '800', fontSize: fs(12.5) }}>
+                            GHI CHÚ CỦA BẠN TRONG NGÀY NÀY
+                          </Text>
+                          <Text
+                            style={{
+                              color: c.text,
+                              fontWeight: '700',
+                              fontSize: fs(16.5),
+                              lineHeight: fs(23),
+                              marginTop: 3,
+                            }}
+                          >
+                            {selectedNoteText}
+                          </Text>
+                        </View>
                       </TouchableOpacity>
-                    )}
-                  </View>
 
-                  {savedKeys.length > 0 && (
-                    <View style={{ marginTop: 16 }}>
-                      <Text style={{ color: c.sub, fontWeight: '700', fontSize: fs(13), marginBottom: 8 }}>
-                        📌 Danh sách các ngày đã ghi chú ({savedKeys.length}):
-                      </Text>
-                      {savedKeys.map((k) => {
+                      {/* Clear Edit & Delete Buttons */}
+                      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 12 }}>
+                        <TouchableOpacity
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 5,
+                            backgroundColor: c.brandSoft,
+                            paddingVertical: 8,
+                            paddingHorizontal: 14,
+                            borderRadius: 10,
+                          }}
+                          onPress={() => openLunarNoteEditor(selectedLunarDate)}
+                        >
+                          <Ionicons name="create-outline" size={16} color={c.brand} />
+                          <Text style={{ color: c.brand, fontWeight: '700', fontSize: fs(13) }}>Sửa lời nhắc</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 5,
+                            backgroundColor: c.dangerSoft,
+                            paddingVertical: 8,
+                            paddingHorizontal: 14,
+                            borderRadius: 10,
+                          }}
+                          onPress={() => saveLunarDayNote('')}
+                        >
+                          <Ionicons name="trash-outline" size={16} color={c.danger} />
+                          <Text style={{ color: c.danger, fontWeight: '700', fontSize: fs(13) }}>Xóa</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ) : (
+                    /* Empty State + 1-Tap Quick Templates (No Cluttered Textbox!) */
+                    <View style={{ alignItems: 'center', paddingVertical: 8 }}>
+                      <TouchableOpacity
+                        onPress={() => openLunarNoteEditor(selectedLunarDate)}
+                        style={{ alignItems: 'center', paddingVertical: 6 }}
+                      >
+                        <Ionicons name="calendar-clear-outline" size={30} color={c.muted} />
+                        <Text style={{ color: c.sub, fontSize: fs(14), fontWeight: '600', marginTop: 6 }}>
+                          Chưa có ghi chú riêng cho ngày này
+                        </Text>
+                        <Text style={{ color: c.muted, fontSize: fs(12.5), marginTop: 2 }}>
+                          Bấm &ldquo;+ Thêm ghi chú&rdquo; hoặc chạm nhanh 1 mẫu bên dưới:
+                        </Text>
+                      </TouchableOpacity>
+
+                      {/* 2x2 Grid of Large Clear 1-Tap Preset Buttons for Seniors */}
+                      <View
+                        style={{
+                          flexDirection: 'row',
+                          flexWrap: 'wrap',
+                          gap: 8,
+                          marginTop: 12,
+                          width: '100%',
+                        }}
+                      >
+                        {[
+                          { icon: '🥗', label: 'Ngày ăn chay tịnh tâm' },
+                          { icon: '🕯️', label: 'Ngày giỗ / Cúng gia tiên' },
+                          { icon: '🏯', label: 'Đi chùa lễ Phật & Cầu an' },
+                          { icon: '📿', label: 'Tụng Kinh Địa Tạng / Phổ Môn' },
+                        ].map((item) => (
+                          <TouchableOpacity
+                            key={item.label}
+                            style={{
+                              width: '48.5%',
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 8,
+                              backgroundColor: c.bg,
+                              borderWidth: 1,
+                              borderColor: c.line,
+                              paddingVertical: 11,
+                              paddingHorizontal: 10,
+                              borderRadius: 12,
+                            }}
+                            onPress={() => saveLunarDayNote(`${item.icon} ${item.label}`)}
+                            activeOpacity={0.8}
+                          >
+                            <Text style={{ fontSize: 18 }}>{item.icon}</Text>
+                            <Text
+                              style={{
+                                flex: 1,
+                                color: c.text,
+                                fontWeight: '700',
+                                fontSize: fs(12.5),
+                                lineHeight: fs(16.5),
+                              }}
+                              numberOfLines={2}
+                            >
+                              {item.label}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                  )}
+                </View>
+
+                {/* 4. ALL SAVED NOTES LIST (TAPTESTER GROUPED LIST) */}
+                {savedKeys.length > 0 && (
+                  <View style={{ marginBottom: 16 }}>
+                    <Text
+                      style={{
+                        color: c.sub,
+                        fontSize: fs(12),
+                        fontWeight: '700',
+                        letterSpacing: 0.6,
+                        marginBottom: 8,
+                        marginLeft: 4,
+                      }}
+                    >
+                      SỔ NHỚ CÁC NGÀY ĐÃ GHI CHÚ ({savedKeys.length})
+                    </Text>
+
+                    <View
+                      style={{
+                        backgroundColor: c.card,
+                        borderRadius: 16,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderColor: c.line,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {savedKeys.map((k, idx) => {
                         const parts = k.split('-').map((x) => parseInt(x, 10));
                         const lInfo =
                           parts.length === 3 ? convertSolarToLunar(parts[2], parts[1], parts[0]) : null;
                         return (
-                          <TouchableOpacity
-                            key={k}
-                            style={[styles.savedNoteRow, { backgroundColor: c.bg, borderColor: c.line }]}
-                            onPress={() => {
-                              if (lInfo) selectLunarDay(lInfo);
-                            }}
-                          >
-                            <View style={{ flex: 1 }}>
-                              <Text style={{ color: c.brand, fontWeight: '800', fontSize: fs(13) }}>
-                                📅 Dương: {lInfo ? `${lInfo.solarDay}/${lInfo.solarMonth}/${lInfo.solarYear}` : k}
-                                {lInfo ? `  ·  Âm lịch: ${lInfo.lunarDay}/${lInfo.lunarMonth}` : ''}
-                              </Text>
-                              <Text style={{ color: c.text, fontSize: fs(14), marginTop: 3 }}>
-                                {calendarNotes[k]}
-                              </Text>
-                            </View>
-                            <Ionicons name="chevron-forward" size={18} color={c.muted} />
-                          </TouchableOpacity>
+                          <View key={k}>
+                            <TouchableOpacity
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                paddingVertical: 13,
+                                paddingHorizontal: 14,
+                                gap: 12,
+                              }}
+                              onPress={() => {
+                                if (lInfo) selectLunarDay(lInfo);
+                              }}
+                              activeOpacity={0.75}
+                            >
+                              <View
+                                style={{
+                                  width: 44,
+                                  height: 44,
+                                  borderRadius: 12,
+                                  backgroundColor: c.brandSoft,
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                <Text style={{ color: c.brand, fontWeight: '800', fontSize: fs(14) }}>
+                                  {lInfo ? `${lInfo.solarDay}/${lInfo.solarMonth}` : k}
+                                </Text>
+                                {lInfo && (
+                                  <Text style={{ color: c.sub, fontSize: fs(10), fontWeight: '700' }}>
+                                    Âm {lInfo.lunarDay}/{lInfo.lunarMonth}
+                                  </Text>
+                                )}
+                              </View>
+
+                              <View style={{ flex: 1 }}>
+                                <Text
+                                  style={{ color: c.text, fontWeight: '700', fontSize: fs(15) }}
+                                  numberOfLines={2}
+                                >
+                                  {calendarNotes[k]}
+                                </Text>
+                                <Text style={{ color: c.sub, fontSize: fs(12), marginTop: 2 }}>
+                                  {lInfo
+                                    ? `Dương lịch ${lInfo.solarDay}/${lInfo.solarMonth}/${lInfo.solarYear} · Âm lịch ${lInfo.lunarDay}/${lInfo.lunarMonth}`
+                                    : k}
+                                </Text>
+                              </View>
+
+                              <TouchableOpacity
+                                onPress={() => {
+                                  if (lInfo) openLunarNoteEditor(lInfo);
+                                }}
+                                style={{ padding: 6 }}
+                              >
+                                <Ionicons name="create-outline" size={20} color={c.brand} />
+                              </TouchableOpacity>
+                            </TouchableOpacity>
+                            {idx < savedKeys.length - 1 && (
+                              <View
+                                style={{
+                                  height: StyleSheet.hairlineWidth,
+                                  backgroundColor: c.line,
+                                  marginLeft: 70,
+                                }}
+                              />
+                            )}
+                          </View>
                         );
                       })}
                     </View>
-                  )}
-                </View>
+                  </View>
+                )}
               </ScrollView>
             );
           })()}
@@ -3887,6 +4235,132 @@ export default function App() {
               </Text>
             </View>
           </ScrollView>
+        </View>
+      </Modal>
+
+      {/* ===================================================================== */}
+      {/* MODAL: THÊM / SỬA GHI CHÚ LỊCH ÂM (TAPTESTER CLEAN SHEET)              */}
+      {/* ===================================================================== */}
+      <Modal
+        visible={noteModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setNoteModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: c.card, borderColor: c.line }]}>
+            <View style={styles.modalHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.modalTitle, { color: c.text, fontSize: fs(18) }]}>
+                  📝 Ghi chú ngày {selectedLunarDate.solarDay}/{selectedLunarDate.solarMonth}
+                </Text>
+                <Text style={{ color: c.brand, fontWeight: '700', fontSize: fs(13), marginTop: 2 }}>
+                  Âm lịch:{' '}
+                  {selectedLunarDate.lunarDay === 1
+                    ? `Mùng 1/${selectedLunarDate.lunarMonth}`
+                    : selectedLunarDate.lunarDay === 15
+                    ? `Rằm 15/${selectedLunarDate.lunarMonth}`
+                    : `${selectedLunarDate.lunarDay}/${selectedLunarDate.lunarMonth}`}{' '}
+                  · Ngày {selectedLunarDate.canChiDay}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setNoteModalVisible(false)}>
+                <Ionicons name="close-circle" size={28} color={c.muted} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={{ color: c.sub, fontWeight: '700', fontSize: fs(12.5), marginBottom: 8 }}>
+              Chạm chọn nhanh hoặc nhập lời nhắc bên dưới:
+            </Text>
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+              {[
+                '🥗 Ngày ăn chay tịnh tâm',
+                '🕯️ Ngày giỗ / Cúng gia tiên',
+                '🏯 Đi chùa lễ Phật & Cầu an',
+                '📿 Tụng Kinh Địa Tạng / Phổ Môn',
+                '🌼 Mua hoa quả cúng Rằm / Mùng 1',
+                '🙏 Phóng sanh & Hồi hướng công đức',
+              ].map((preset) => {
+                const isCurrent = noteInputText.trim() === preset;
+                return (
+                  <TouchableOpacity
+                    key={preset}
+                    style={{
+                      paddingVertical: 9,
+                      paddingHorizontal: 12,
+                      borderRadius: 11,
+                      backgroundColor: isCurrent ? c.brand : c.brandSoft,
+                      borderWidth: 1,
+                      borderColor: isCurrent ? c.brand : c.line,
+                    }}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setNoteInputText(preset);
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: isCurrent ? c.onBrand : c.brand,
+                        fontWeight: '700',
+                        fontSize: fs(13),
+                      }}
+                    >
+                      {preset}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={{ color: c.sub, fontWeight: '700', fontSize: fs(12.5), marginBottom: 6 }}>
+              Nội dung ghi chú:
+            </Text>
+            <TextInput
+              style={[
+                styles.inAppInput,
+                {
+                  backgroundColor: c.bg,
+                  color: c.text,
+                  borderColor: c.line,
+                  fontSize: fs(16),
+                  minHeight: 86,
+                  textAlignVertical: 'top',
+                },
+              ]}
+              placeholder="Ví dụ: Giỗ Ông Nội, nhớ mua hoa cúc vàng cúng Phật lúc 8h sáng..."
+              placeholderTextColor={c.muted}
+              multiline
+              value={noteInputText}
+              onChangeText={setNoteInputText}
+            />
+
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+              {!!calendarNotes[selectedLunarDate.dateKey] && (
+                <TouchableOpacity
+                  style={[
+                    styles.modalCloseBtn,
+                    {
+                      backgroundColor: c.dangerSoft,
+                      paddingHorizontal: 16,
+                    },
+                  ]}
+                  onPress={() => saveLunarDayNote('', true)}
+                >
+                  <Text style={{ color: c.danger, fontWeight: '800', fontSize: fs(14.5) }}>Xóa</Text>
+                </TouchableOpacity>
+              )}
+
+              <TouchableOpacity
+                style={[styles.modalCloseBtn, { flex: 1, backgroundColor: c.brand }]}
+                onPress={() => saveLunarDayNote(undefined, true)}
+              >
+                <Text style={{ color: c.onBrand, fontWeight: '800', fontSize: fs(15) }}>
+                  ✓ Lưu ghi chú
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
       </Modal>
 
