@@ -948,7 +948,7 @@ export default function App() {
     SecureStore.setItemAsync('np_accent_color', acc).catch(() => {});
   };
 
-  // Refresh StoreKit / Google Play owned entitlements (exact port of TapTester src/lib/plus.tsx)
+  // Refresh StoreKit / Google Play owned entitlements (ONLY unlocks when real store receipt for nghephat_plus_* exists)
   const refreshStoreEntitlements = useCallback(async (): Promise<boolean> => {
     const m = getIap();
     if (!m || !iapConnectedRef.current) return false;
@@ -966,9 +966,18 @@ export default function App() {
       }
       if (has) {
         setIsVipUnlocked(true);
-        await SecureStore.setItemAsync('np_vip_unlocked', '1').catch(() => {});
-        await SecureStore.setItemAsync('np_plus_cache', isLifetime ? 'lifetime' : new Date().toISOString().slice(0, 10)).catch(() => {});
+        await SecureStore.setItemAsync('np_plus_store_verified', '1').catch(() => {});
+        await SecureStore.setItemAsync(
+          'np_plus_cache',
+          isLifetime ? 'lifetime' : new Date().toISOString().slice(0, 10)
+        ).catch(() => {});
         return true;
+      } else {
+        // Clear any leftover mock/simulated flag from older builds when StoreKit says no Nghe Phat Plus purchase exists
+        setIsVipUnlocked(false);
+        await SecureStore.deleteItemAsync('np_vip_unlocked').catch(() => {});
+        await SecureStore.deleteItemAsync('np_plus_store_verified').catch(() => {});
+        await SecureStore.deleteItemAsync('np_plus_cache').catch(() => {});
       }
     } catch {}
     return false;
@@ -993,7 +1002,7 @@ export default function App() {
               await m.finishTransaction({ purchase: p, isConsumable: false }).catch(() => {});
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
               setIsVipUnlocked(true);
-              await SecureStore.setItemAsync('np_vip_unlocked', '1').catch(() => {});
+              await SecureStore.setItemAsync('np_plus_store_verified', '1').catch(() => {});
               await SecureStore.setItemAsync(
                 'np_plus_cache',
                 p.productId === LIFETIME_ID ? 'lifetime' : new Date().toISOString().slice(0, 10)
@@ -1183,13 +1192,14 @@ export default function App() {
           return;
         }
       }
-      const savedVip = await SecureStore.getItemAsync('np_vip_unlocked');
-      if (savedVip === '1') {
+      const savedVerified = await SecureStore.getItemAsync('np_plus_store_verified');
+      if (savedVerified === '1') {
         setIsVipUnlocked(true);
         setPlusRestoreMsg('Plus đã được kích hoạt trên máy này.');
       } else {
+        setIsVipUnlocked(false);
         setPlusRestoreMsg(
-          `Không tìm thấy giao dịch Plus cho tài khoản ${IS_IOS ? 'Apple ID' : 'Google'} này.`
+          `Không tìm thấy giao dịch Nghe Phật Plus cho tài khoản ${IS_IOS ? 'Apple ID' : 'Google'} này.`
         );
       }
     } finally {
@@ -1348,8 +1358,10 @@ export default function App() {
             setNoteInputText(parsed[todayInfo.dateKey]);
           }
         }
-        const savedVip = await SecureStore.getItemAsync('np_vip_unlocked');
-        if (savedVip === '1') setIsVipUnlocked(true);
+        // Remove legacy simulated flag np_vip_unlocked from earlier test builds; only trust verified store purchases
+        await SecureStore.deleteItemAsync('np_vip_unlocked').catch(() => {});
+        const savedVerified = await SecureStore.getItemAsync('np_plus_store_verified');
+        if (savedVerified === '1') setIsVipUnlocked(true);
         const savedVipName = await SecureStore.getItemAsync('np_vip_name');
         if (savedVipName) setVipPassName(savedVipName);
 
@@ -3699,18 +3711,20 @@ export default function App() {
                   fs={fs}
                   icon="star"
                   tint="#B45309"
-                  label="Nghe Phật Plus"
-                  value={isVipUnlocked ? 'Đang dùng' : '30p miễn phí/ngày'}
+                  label={isVipUnlocked ? 'Nghe Phật Plus' : 'Gói Miễn phí (30p/ngày)'}
+                  value={isVipUnlocked ? 'Đang dùng' : 'Nâng cấp'}
                   onPress={() => setSettingsSubPage('plus')}
                 />
-                <TTRow
-                  c={c}
-                  fs={fs}
-                  icon="card"
-                  tint="#64748B"
-                  label="Quản lý gói đăng ký"
-                  onPress={managePlusSubscription}
-                />
+                {isVipUnlocked ? (
+                  <TTRow
+                    c={c}
+                    fs={fs}
+                    icon="card"
+                    tint="#64748B"
+                    label="Quản lý gói đăng ký"
+                    onPress={managePlusSubscription}
+                  />
+                ) : null}
               </TTGroup>
 
               <TTGroup
