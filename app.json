@@ -30,7 +30,7 @@
     "ios": {
       "bundleIdentifier": "com.taptester.nghephat",
       "appleTeamId": "F7Q54BAFR9",
-      "buildNumber": "7",
+      "buildNumber": "8",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false

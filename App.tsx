@@ -14,6 +14,7 @@ import {
   Image,
   ImageBackground,
   Modal,
+  Animated,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
@@ -21,7 +22,7 @@ import * as Haptics from 'expo-haptics';
 import * as SecureStore from 'expo-secure-store';
 import { Ionicons, MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 
-// --- BUNDLED ZEN ARTWORK ASSETS ---
+// --- BUNDLED ZEN ARTWORK & 3D SINGING BOWL ASSETS ---
 const IMG_LOTUS_AVATAR = require('./assets/lotus_avatar.jpg');
 const IMG_HERO_LOTUS_POND = require('./assets/hero_lotus_pond.jpg');
 const IMG_THUMB_LOTUS = require('./assets/thumb_lotus.jpg');
@@ -31,6 +32,8 @@ const IMG_THUMB_BUDDHA = require('./assets/thumb_buddha.jpg');
 const IMG_THUMB_LOTUS_PINK = require('./assets/thumb_lotus_pink.jpg');
 const IMG_THUMB_STONES = require('./assets/thumb_stones.jpg');
 const IMG_THUMB_CANDLE = require('./assets/thumb_candle.jpg');
+const IMG_SINGING_BOWL_3D = require('./assets/singing_bowl_3d.jpg');
+const AUDIO_SINGING_BOWL_432HZ = require('./assets/chuong_dong_432hz.wav');
 
 const LOCAL_THUMBS = [
   IMG_THUMB_LOTUS,
@@ -312,6 +315,192 @@ const CHANT_MANTRAS = [
 const HOI_HUONG_VERSES =
   'Nguyện đem công đức này\nHướng về khắp tất cả\nĐệ tử và chúng sinh\nĐều trọn thành Phật đạo.\n\nNam Mô A Di Đà Phật (3 lần) 🙏';
 
+// --- VIETNAMESE LUNAR CALENDAR ASTRONOMICAL CONVERTER (HỒ NGỌC ĐỨC / GMT+7) ---
+const CAN_NAMES = ['Giáp', 'Ất', 'Bính', 'Đinh', 'Mậu', 'Kỷ', 'Canh', 'Tân', 'Nhâm', 'Quý'];
+const CHI_NAMES = ['Tý', 'Sửu', 'Dần', 'Mão', 'Thìn', 'Tỵ', 'Ngọ', 'Mùi', 'Thân', 'Dậu', 'Tuất', 'Hợi'];
+const THAP_TRAI_DAYS = [1, 8, 14, 15, 18, 23, 24, 28, 29, 30];
+const LUC_TRAI_DAYS = [8, 14, 15, 23, 29, 30];
+
+function jdFromDate(dd: number, mm: number, yy: number): number {
+  const a = Math.floor((14 - mm) / 12);
+  const y = yy + 4800 - a;
+  const m = mm + 12 * a - 3;
+  let jd =
+    dd +
+    Math.floor((153 * m + 2) / 5) +
+    365 * y +
+    Math.floor(y / 4) -
+    Math.floor(y / 100) +
+    Math.floor(y / 400) -
+    32045;
+  if (jd < 2299161) {
+    jd = dd + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - 32083;
+  }
+  return jd;
+}
+
+function getNewMoonDay(k: number, timeZone: number): number {
+  const T = k / 1236.85;
+  const T2 = T * T;
+  const T3 = T2 * T;
+  const dr = Math.PI / 180;
+  let Jd1 = 2415020.75933 + 29.53058868 * k + 0.0001178 * T2 - 0.000000155 * T3;
+  Jd1 = Jd1 + 0.00033 * Math.sin((166.56 + 132.87 * T - 0.009173 * T2) * dr);
+  const M = 359.2242 + 29.10535608 * k - 0.0000333 * T2 - 0.00000347 * T3;
+  const Mpr = 306.0253 + 385.81691806 * k + 0.0107306 * T2 + 0.00001236 * T3;
+  const F = 21.2964 + 390.67050646 * k - 0.0016528 * T2 - 0.00000239 * T3;
+  let C1 = (0.1734 - 0.000393 * T) * Math.sin(M * dr) + 0.0021 * Math.sin(2 * dr * M);
+  C1 = C1 - 0.4068 * Math.sin(Mpr * dr) + 0.0161 * Math.sin(dr * 2 * Mpr);
+  C1 = C1 - 0.0004 * Math.sin(dr * 3 * Mpr);
+  C1 = C1 + 0.0104 * Math.sin(dr * 2 * F) - 0.0051 * Math.sin(dr * (M + Mpr));
+  C1 = C1 - 0.0074 * Math.sin(dr * (M - Mpr)) + 0.0004 * Math.sin(dr * (2 * F + M));
+  C1 = C1 - 0.0004 * Math.sin(dr * (2 * F - M)) - 0.0006 * Math.sin(dr * (2 * F + Mpr));
+  C1 = C1 + 0.001 * Math.sin(dr * (2 * F - Mpr)) + 0.0005 * Math.sin(dr * (2 * Mpr + M));
+  const deltat =
+    T < -11
+      ? 0.001 + 0.000839 * T + 0.0002261 * T2 - 0.00000845 * T3 - 0.000000081 * T * T3
+      : -0.000278 + 0.000265 * T + 0.000262 * T2;
+  const JdNew = Jd1 + C1 - deltat;
+  return Math.floor(JdNew + 0.5 + timeZone / 24);
+}
+
+function getSunLongitude(jdn: number, timeZone: number): number {
+  const T = (jdn - 2451545.5 - timeZone / 24) / 36525;
+  const T2 = T * T;
+  const dr = Math.PI / 180;
+  const M = 357.5291 + 35999.0503 * T - 0.0001559 * T2 - 0.00000048 * T * T2;
+  const L0 = 280.46645 + 36000.76983 * T + 0.0003032 * T2;
+  let DL = (1.9146 - 0.004817 * T - 0.000014 * T2) * Math.sin(dr * M);
+  DL = DL + (0.019993 - 0.000101 * T) * Math.sin(dr * 2 * M) + 0.00029 * Math.sin(dr * 3 * M);
+  let L = L0 + DL;
+  L = L * dr;
+  L = L - Math.PI * 2 * Math.floor(L / (Math.PI * 2));
+  return Math.floor((L / Math.PI) * 6);
+}
+
+function getLunarMonth11(yy: number, timeZone: number): number {
+  const off = jdFromDate(31, 12, yy) - 2415021;
+  const k = Math.floor(off / 29.530588853);
+  let nm = getNewMoonDay(k, timeZone);
+  const sunLong = getSunLongitude(nm, timeZone);
+  if (sunLong >= 9) {
+    nm = getNewMoonDay(k - 1, timeZone);
+  }
+  return nm;
+}
+
+function getLeapMonthOffset(a11: number, timeZone: number): number {
+  const k = Math.floor((a11 - 2415021.076998695) / 29.530588853 + 0.5);
+  let last = 0;
+  let i = 1;
+  let arc = getSunLongitude(getNewMoonDay(k + i, timeZone), timeZone);
+  do {
+    last = arc;
+    i++;
+    arc = getSunLongitude(getNewMoonDay(k + i, timeZone), timeZone);
+  } while (arc !== last && i < 14);
+  return i - 1;
+}
+
+export interface LunarDayInfo {
+  solarDay: number;
+  solarMonth: number;
+  solarYear: number;
+  lunarDay: number;
+  lunarMonth: number;
+  lunarYear: number;
+  canChiDay: string;
+  canChiYear: string;
+  isNhiTrai: boolean;
+  isTuTrai: boolean;
+  isLucTrai: boolean;
+  isThapTrai: boolean;
+  buddhistHoliday: string;
+  dateKey: string;
+}
+
+function convertSolarToLunar(dd: number, mm: number, yy: number): LunarDayInfo {
+  const timeZone = 7;
+  const dayNumber = jdFromDate(dd, mm, yy);
+  const k = Math.floor((dayNumber - 2415021.076998695) / 29.530588853);
+  let monthStart = getNewMoonDay(k + 1, timeZone);
+  if (monthStart > dayNumber) {
+    monthStart = getNewMoonDay(k, timeZone);
+  }
+  let a11 = getLunarMonth11(yy, timeZone);
+  let b11 = a11;
+  let lunarYear: number;
+  if (a11 >= monthStart) {
+    lunarYear = yy;
+    a11 = getLunarMonth11(yy - 1, timeZone);
+  } else {
+    lunarYear = yy + 1;
+    b11 = getLunarMonth11(yy + 1, timeZone);
+  }
+  const lunarDay = dayNumber - monthStart + 1;
+  const diff = Math.floor((monthStart - a11) / 29);
+  let lunarMonth = diff + 11;
+  if (b11 - a11 > 365) {
+    const leapMonthDiff = getLeapMonthOffset(a11, timeZone);
+    if (diff >= leapMonthDiff) {
+      lunarMonth = diff + 10;
+    }
+  }
+  if (lunarMonth > 12) {
+    lunarMonth = lunarMonth - 12;
+  }
+  if (lunarMonth >= 11 && diff < 4) {
+    lunarYear -= 1;
+  }
+
+  const canDay = CAN_NAMES[(dayNumber + 9) % 10];
+  const chiDay = CHI_NAMES[(dayNumber + 1) % 12];
+  const canYear = CAN_NAMES[(lunarYear + 6) % 10];
+  const chiYear = CHI_NAMES[(lunarYear + 8) % 12];
+
+  const isNhiTrai = lunarDay === 1 || lunarDay === 15;
+  const isTuTrai = lunarDay === 1 || lunarDay === 14 || lunarDay === 15 || lunarDay === 30 || lunarDay === 29;
+  const isLucTrai = LUC_TRAI_DAYS.includes(lunarDay);
+  const isThapTrai = THAP_TRAI_DAYS.includes(lunarDay);
+
+  let buddhistHoliday = '';
+  if (lunarMonth === 1 && lunarDay === 1) buddhistHoliday = 'Vía Đức Phật Di Lặc · Tết Nguyên Đán';
+  else if (lunarMonth === 1 && lunarDay === 15) buddhistHoliday = 'Rằm Tháng Giêng · Thượng Nguyên Cầu An';
+  else if (lunarMonth === 2 && lunarDay === 8) buddhistHoliday = 'Vía Đức Phật Thích Ca Xuất Gia';
+  else if (lunarMonth === 2 && lunarDay === 15) buddhistHoliday = 'Vía Đức Phật Thích Ca Nhập Niết Bàn';
+  else if (lunarMonth === 2 && lunarDay === 19) buddhistHoliday = 'Vía Đức Bồ Tát Quán Thế Âm Đản Sanh';
+  else if (lunarMonth === 4 && lunarDay === 15) buddhistHoliday = 'Đại Lễ Phật Đản (Vesak)';
+  else if (lunarMonth === 6 && lunarDay === 19) buddhistHoliday = 'Vía Đức Bồ Tát Quán Thế Âm Thành Đạo';
+  else if (lunarMonth === 7 && lunarDay === 15) buddhistHoliday = 'Đại Lễ Vu Lan Báo Hiếu';
+  else if (lunarMonth === 7 && lunarDay === 30) buddhistHoliday = 'Vía Đức Địa Tạng Vương Bồ Tát';
+  else if (lunarMonth === 9 && lunarDay === 19) buddhistHoliday = 'Vía Đức Bồ Tát Quán Thế Âm Xuất Gia';
+  else if (lunarMonth === 9 && lunarDay === 30) buddhistHoliday = 'Vía Đức Phật Dược Sư Lưu Ly Quang Vương';
+  else if (lunarMonth === 11 && lunarDay === 17) buddhistHoliday = 'Khánh Đản Đức Phật A Di Đà';
+  else if (lunarMonth === 12 && lunarDay === 8) buddhistHoliday = 'Vía Đức Phật Thích Ca Thành Đạo';
+  else if (lunarDay === 1) buddhistHoliday = 'Ngày Sóc (Mùng 1 Âm lịch · Ngày Trai Giới)';
+  else if (lunarDay === 15) buddhistHoliday = 'Ngày Vọng (Rằm 15 Âm lịch · Ngày Trai Giới)';
+  else if (lunarDay === 14 || lunarDay === 30 || lunarDay === 29) buddhistHoliday = 'Ngày Trai Giới (Tứ Trai / Lục Trai)';
+  else if (isThapTrai) buddhistHoliday = 'Ngày Chay Thập Trai';
+
+  const dateKey = `${yy}-${mm < 10 ? '0' : ''}${mm}-${dd < 10 ? '0' : ''}${dd}`;
+  return {
+    solarDay: dd,
+    solarMonth: mm,
+    solarYear: yy,
+    lunarDay,
+    lunarMonth,
+    lunarYear,
+    canChiDay: `${canDay} ${chiDay}`,
+    canChiYear: `${canYear} ${chiYear}`,
+    isNhiTrai,
+    isTuTrai,
+    isLucTrai,
+    isThapTrai,
+    buddhistHoliday,
+    dateKey,
+  };
+}
+
 function formatDuration(sec: number): string {
   const s = Math.max(0, Math.floor(sec || 0));
   const m = Math.floor(s / 60);
@@ -384,12 +573,28 @@ export default function App() {
   const readerScrollRef = useRef<any>(null);
   const readerScrollYRef = useRef<number>(0);
 
-  // 108 Mala Beads & Wooden Fish Chanting state
+  // 3D Singing Bowl Hands-Free Meditation & Bell Resonance State
   const [selectedMantraIdx, setSelectedMantraIdx] = useState<number>(0);
   const [beadCount, setBeadCount] = useState<number>(0);
   const [malaRounds, setMalaRounds] = useState<number>(0);
   const [lifetimeChants, setLifetimeChants] = useState<number>(0);
   const [autoChant, setAutoChant] = useState<boolean>(false);
+  const [bowlSessionMinutes, setBowlSessionMinutes] = useState<number>(15); // 5p, 10p, 15p, 30p, 45p
+  const [bowlBellIntervalSec, setBowlBellIntervalSec] = useState<number>(20); // 15s, 20s, 30s, 60s
+  const [bowlRemainingSec, setBowlRemainingSec] = useState<number>(0);
+  const [bowlRingCount, setBowlRingCount] = useState<number>(0);
+  const [practiceSubTab, setPracticeSubTab] = useState<'bowl' | 'calendar'>('bowl');
+  const bowlRippleAnim = useRef(new Animated.Value(0)).current;
+
+  // Vietnamese Lunar Calendar & Personal Memory Notes for Seniors
+  const [calMonthOffset, setCalMonthOffset] = useState<number>(0);
+  const [selectedLunarDate, setSelectedLunarDate] = useState<LunarDayInfo>(() => {
+    const now = new Date();
+    return convertSolarToLunar(now.getDate(), now.getMonth() + 1, now.getFullYear());
+  });
+  const [calendarNotes, setCalendarNotes] = useState<Record<string, string>>({});
+  const [noteInputText, setNoteInputText] = useState<string>('');
+  const [noteSavedBanner, setNoteSavedBanner] = useState<string>('');
 
   // Modals (Fasting Calendar & Merit Dedication / Hồi Hướng Công Đức & Hộ Trì / Thỉnh Pháp Khí)
   const [fastingModalVisible, setFastingModalVisible] = useState<boolean>(false);
@@ -478,8 +683,9 @@ export default function App() {
 
   const player = useAudioPlayer(activeAudioUrl);
   const status = useAudioPlayerStatus(player);
+  const bowlBellPlayer = useAudioPlayer(AUDIO_SINGING_BOWL_432HZ);
 
-  // Load persisted user preferences (Elderly mode, favorites, bookmarks, chanting merit, font size)
+  // Load persisted user preferences (Elderly mode, favorites, bookmarks, chanting merit, font size, lunar notes)
   useEffect(() => {
     (async () => {
       try {
@@ -493,6 +699,19 @@ export default function App() {
         if (savedFavs) setFavorites(JSON.parse(savedFavs));
         const savedBookmarks = await SecureStore.getItemAsync('np_bookmarks');
         if (savedBookmarks) setBookmarkedBooks(JSON.parse(savedBookmarks));
+        const savedNotes = await SecureStore.getItemAsync('np_lunar_notes');
+        if (savedNotes) {
+          const parsed = JSON.parse(savedNotes);
+          setCalendarNotes(parsed);
+          const todayInfo = convertSolarToLunar(
+            new Date().getDate(),
+            new Date().getMonth() + 1,
+            new Date().getFullYear()
+          );
+          if (parsed[todayInfo.dateKey]) {
+            setNoteInputText(parsed[todayInfo.dateKey]);
+          }
+        }
       } catch {}
     })();
   }, []);
@@ -568,14 +787,92 @@ export default function App() {
     return () => clearInterval(timer);
   }, [sleepRemainingSec > 0]);
 
-  // Auto-chant interval (every 2.4 seconds)
+  // Strike the 3D Bronze Singing Bowl (Real 432Hz Bell Audio + Haptic Vibration + Golden Ripple Wave)
+  const strikeSingingBowl = useCallback(() => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+    setTimeout(() => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }, 350);
+    try {
+      bowlBellPlayer.seekTo(0);
+      bowlBellPlayer.play();
+    } catch {}
+    bowlRippleAnim.setValue(0);
+    Animated.timing(bowlRippleAnim, {
+      toValue: 1,
+      duration: 2600,
+      useNativeDriver: true,
+    }).start();
+    setBowlRingCount((c) => c + 1);
+    setLifetimeChants((prev) => {
+      const next = prev + 1;
+      SecureStore.setItemAsync('np_lifetime_chants', String(next)).catch(() => {});
+      return next;
+    });
+  }, [bowlBellPlayer, bowlRippleAnim]);
+
+  // 1-Touch Hands-Free Singing Bowl Meditation Session Timer
   useEffect(() => {
     if (!autoChant) return;
-    const iv = setInterval(() => {
-      tapWoodenFish();
-    }, 2400);
-    return () => clearInterval(iv);
-  }, [autoChant, beadCount, malaRounds, lifetimeChants]);
+    if (bowlRemainingSec <= 0) {
+      setBowlRemainingSec(bowlSessionMinutes * 60);
+    }
+    const secTimer = setInterval(() => {
+      setBowlRemainingSec((prev) => {
+        if (prev <= 1) {
+          setAutoChant(false);
+          strikeSingingBowl();
+          return 0;
+        }
+        const nextSec = prev - 1;
+        const elapsed = bowlSessionMinutes * 60 - nextSec;
+        if (elapsed > 0 && elapsed % bowlBellIntervalSec === 0) {
+          strikeSingingBowl();
+        }
+        return nextSec;
+      });
+    }, 1000);
+    return () => clearInterval(secTimer);
+  }, [autoChant, bowlSessionMinutes, bowlBellIntervalSec, strikeSingingBowl]);
+
+  const toggleHandsFreeBowlSession = () => {
+    if (autoChant) {
+      Haptics.selectionAsync().catch(() => {});
+      setAutoChant(false);
+    } else {
+      setBowlRemainingSec(bowlSessionMinutes * 60);
+      setAutoChant(true);
+      strikeSingingBowl();
+    }
+  };
+
+  const selectLunarDay = (info: LunarDayInfo) => {
+    Haptics.selectionAsync().catch(() => {});
+    setSelectedLunarDate(info);
+    setNoteInputText(calendarNotes[info.dateKey] || '');
+    setNoteSavedBanner('');
+  };
+
+  const saveLunarDayNote = (customText?: string) => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    const textToSave = (customText !== undefined ? customText : noteInputText).trim();
+    if (customText !== undefined) setNoteInputText(textToSave);
+    setCalendarNotes((prev) => {
+      const next = { ...prev };
+      if (textToSave) {
+        next[selectedLunarDate.dateKey] = textToSave;
+      } else {
+        delete next[selectedLunarDate.dateKey];
+      }
+      SecureStore.setItemAsync('np_lunar_notes', JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+    setNoteSavedBanner(
+      textToSave
+        ? `✅ Đã lưu ghi chú cho ngày ${selectedLunarDate.solarDay}/${selectedLunarDate.solarMonth} (Âm lịch: ${selectedLunarDate.lunarDay}/${selectedLunarDate.lunarMonth})`
+        : 'Đã xóa ghi chú ngày này.'
+    );
+  };
 
   // Hands-free Auto-scroll Reader for chanting scriptures without touching the screen
   useEffect(() => {
@@ -1033,13 +1330,14 @@ export default function App() {
               style={styles.quickTile}
               onPress={() => {
                 Haptics.selectionAsync().catch(() => {});
+                setPracticeSubTab('bowl');
                 setTab('practice');
               }}
               activeOpacity={0.85}
             >
-              <MaterialCommunityIcons name="necklace" size={27} color="#f3d47c" />
+              <MaterialCommunityIcons name="bowl-mix-outline" size={27} color="#f3d47c" />
               <Text style={[styles.quickTileTextLight, { fontSize: fs(12.5) }]}>
-                Tụng niệm{'\n'}108
+                Chuông Đồng{'\n'}Tịnh Tâm
               </Text>
             </TouchableOpacity>
           </View>
@@ -1131,13 +1429,14 @@ export default function App() {
             </View>
           </View>
 
-          {/* Bottom 2 Utility Cards: Lịch Trai Giới & Hẹn giờ ngủ */}
+          {/* Bottom 2 Utility Cards: Lịch Âm & Ghi Chú Ngày Chay + Hẹn giờ ngủ */}
           <View style={styles.utilityRow}>
             <TouchableOpacity
               style={styles.utilityCard}
               onPress={() => {
                 Haptics.selectionAsync().catch(() => {});
-                setFastingModalVisible(true);
+                setPracticeSubTab('calendar');
+                setTab('practice');
               }}
               activeOpacity={0.85}
             >
@@ -1146,7 +1445,7 @@ export default function App() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.utilityCardTitle, { fontSize: fs(13.5) }]}>
-                  Lịch Trai Giới{'\n'}&amp; Ngày Chay
+                  Lịch Âm &amp; Ghi Chú{'\n'}Ngày Chay / Giỗ
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#9ab6a7" />
@@ -1785,7 +2084,7 @@ export default function App() {
       )}
 
       {/* ===================================================================== */}
-      {/* SCREEN 4: TU TẬP (TRÀNG HẠT 108, MÕ GỖ & HỒI HƯỚNG CÔNG ĐỨC)           */}
+      {/* SCREEN 4: TU TẬP (CHUÔNG ĐỒNG GIA TRÌ 3D & LỊCH ÂM + SỔ GHI CHÚ)      */}
       {/* ===================================================================== */}
       {tab === 'practice' && (
         <View style={{ flex: 1 }}>
@@ -1794,7 +2093,9 @@ export default function App() {
               <TouchableOpacity style={styles.backArrowBtn} onPress={() => setTab('home')}>
                 <Ionicons name="chevron-back" size={24} color="#eef7f2" />
               </TouchableOpacity>
-              <Text style={[styles.pageTopTitle, { fontSize: fs(20) }]}>Tu tập &amp; Tụng niệm 108</Text>
+              <Text style={[styles.pageTopTitle, { fontSize: fs(19) }]}>
+                {practiceSubTab === 'bowl' ? 'Chuông Đồng Tịnh Tâm' : 'Lịch Âm & Ghi Chú'}
+              </Text>
             </View>
             <TouchableOpacity
               style={styles.openFullPlayerPill}
@@ -1804,90 +2105,475 @@ export default function App() {
             </TouchableOpacity>
           </View>
 
-          <ScrollView contentContainerStyle={styles.musicListScroll} showsVerticalScrollIndicator={false}>
-            <View style={styles.chantCard}>
-              <Text style={styles.chantEyebrow}>TRÀNG HẠT 108 &amp; MÕ GỖ CHÁNH NIỆM</Text>
-              <Text style={[styles.chantMantraTitle, { fontSize: fs(21) }]}>
-                {CHANT_MANTRAS[selectedMantraIdx]}
+          {/* 2 Big Sub-Tab Buttons: 🥣 Chuông Đồng 3D (1 Chạm) vs 🌙 Lịch Âm & Ghi Chú */}
+          <View style={styles.practiceSwitchRow}>
+            <TouchableOpacity
+              style={[
+                styles.practiceSwitchBtn,
+                practiceSubTab === 'bowl' && styles.practiceSwitchBtnActive,
+              ]}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                setPracticeSubTab('bowl');
+              }}
+            >
+              <Text
+                style={[
+                  styles.practiceSwitchText,
+                  { fontSize: fs(13.5) },
+                  practiceSubTab === 'bowl' && styles.practiceSwitchTextActive,
+                ]}
+              >
+                🥣 Chuông Đồng 3D
               </Text>
+            </TouchableOpacity>
 
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 12 }}>
-                {CHANT_MANTRAS.map((m, idx) => (
+            <TouchableOpacity
+              style={[
+                styles.practiceSwitchBtn,
+                practiceSubTab === 'calendar' && styles.practiceSwitchBtnActive,
+              ]}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                setPracticeSubTab('calendar');
+              }}
+            >
+              <Text
+                style={[
+                  styles.practiceSwitchText,
+                  { fontSize: fs(13.5) },
+                  practiceSubTab === 'calendar' && styles.practiceSwitchTextActive,
+                ]}
+              >
+                🌙 Lịch Âm &amp; Sổ Nhớ
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* SUB-TAB 1: 3D TIBETAN BRONZE SINGING BOWL (1-TOUCH HANDS-FREE MEDITATION) */}
+          {practiceSubTab === 'bowl' && (
+            <ScrollView contentContainerStyle={styles.musicListScroll} showsVerticalScrollIndicator={false}>
+              <View style={styles.chantCard}>
+                <Text style={styles.chantEyebrow}>CHUÔNG XOAY ĐỒNG 432Hz · CHỈ CẦN CHẠM 1 LẦN</Text>
+                <Text style={[styles.chantMantraTitle, { fontSize: fs(19) }]}>
+                  Chạm 1 Lần Đặt Điện Thoại Xuống Để Hành Thiền
+                </Text>
+                <Text style={[styles.sectionSubMuted, { textAlign: 'center', fontSize: fs(12.5) }]}>
+                  Không cần ngồi gõ liên tục. Bấm vào Bát Đồng hoặc bật Tự Động Thỉnh Chuông, máy sẽ ngân tiếng chuông đồng 432Hz trầm ấm định kỳ dẫn tâm bạn vào tĩnh lặng.
+                </Text>
+
+                {/* 3D Photorealistic Bronze Singing Bowl with Golden Soundwave Ripple Rings */}
+                <View style={styles.bowl3DStage}>
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      styles.bowlRippleRing,
+                      {
+                        transform: [
+                          {
+                            scale: bowlRippleAnim.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [0.88, 1.38],
+                            }),
+                          },
+                        ],
+                        opacity: bowlRippleAnim.interpolate({
+                          inputRange: [0, 0.2, 1],
+                          outputRange: [0, 0.85, 0],
+                        }),
+                      },
+                    ]}
+                  />
                   <TouchableOpacity
-                    key={m}
-                    style={[styles.filterPill, selectedMantraIdx === idx && styles.filterPillGold]}
-                    onPress={() => setSelectedMantraIdx(idx)}
+                    style={styles.bowl3DTouchWrap}
+                    onPress={strikeSingingBowl}
+                    activeOpacity={0.85}
                   >
+                    <Image source={IMG_SINGING_BOWL_3D} style={styles.bowl3DImage} />
+                    <View style={styles.bowlStrikeBadge}>
+                      <Text style={[styles.bowlStrikeBadgeText, { fontSize: fs(13) }]}>
+                        🔔 Chạm Thỉnh 1 Tiếng Chuông
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Primary 1-Touch Hands-Free Session Button ("Chạm 1 lần đặt ĐT xuống") */}
+                <TouchableOpacity
+                  style={[
+                    styles.oneTouchSessionBtn,
+                    autoChant && styles.oneTouchSessionBtnActive,
+                  ]}
+                  onPress={toggleHandsFreeBowlSession}
+                  activeOpacity={0.88}
+                >
+                  <Ionicons
+                    name={autoChant ? 'pause-circle' : 'play-circle'}
+                    size={26}
+                    color={autoChant ? '#ffffff' : '#142b20'}
+                  />
+                  <View style={{ flex: 1, marginLeft: 10 }}>
                     <Text
                       style={[
-                        styles.filterPillText,
-                        { fontSize: fs(13.5) },
-                        selectedMantraIdx === idx && styles.filterPillTextGold,
+                        styles.oneTouchSessionTitle,
+                        { fontSize: fs(15) },
+                        autoChant && { color: '#ffffff' },
                       ]}
                     >
-                      {m}
+                      {autoChant
+                        ? `Đang Thỉnh Chuông Tự Động (${formatDuration(bowlRemainingSec)})`
+                        : `Bắt Đầu Thiền Chuông Tự Động (${bowlSessionMinutes} phút)`}
                     </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
+                    <Text
+                      style={[
+                        styles.oneTouchSessionSub,
+                        { fontSize: fs(12) },
+                        autoChant && { color: '#d5ece0' },
+                      ]}
+                    >
+                      {autoChant
+                        ? `Tự động ngân chuông mỗi ${bowlBellIntervalSec} giây · Chạm để dừng`
+                        : 'Chỉ cần bấm 1 lần rồi đặt điện thoại xuống bàn để tụng kinh / ngồi thiền'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
 
-              <View style={styles.statsRow}>
-                <View style={styles.statBox}>
-                  <Text style={[styles.statNumber, { fontSize: fs(18) }]}>{beadCount} / 108</Text>
-                  <Text style={[styles.statLabel, { fontSize: fs(11.5) }]}>Chuỗi hiện tại</Text>
-                </View>
-                <View style={styles.statBox}>
-                  <Text style={[styles.statNumber, { fontSize: fs(18) }]}>{malaRounds}</Text>
-                  <Text style={[styles.statLabel, { fontSize: fs(11.5) }]}>Tràng hoàn mãn</Text>
-                </View>
-                <View style={styles.statBox}>
-                  <Text style={[styles.statNumber, { fontSize: fs(18) }]}>{lifetimeChants}</Text>
-                  <Text style={[styles.statLabel, { fontSize: fs(11.5) }]}>Tổng tích lũy</Text>
-                </View>
-              </View>
-
-              <TouchableOpacity
-                style={styles.woodenFishBtn}
-                onPress={tapWoodenFish}
-                activeOpacity={0.78}
-              >
-                <MaterialCommunityIcons name="necklace" size={62} color="#f5d47a" />
-                <Text style={[styles.woodenFishText, { fontSize: fs(14) }]}>
-                  CHẠM ĐỂ GÕ MÕ &amp; LẦN HẠT
-                </Text>
-                <Text style={[styles.woodenFishSub, { fontSize: fs(11.5) }]}>
-                  Có thể vừa mở nhạc Chú Đại Bi chạy nền vừa gõ mõ
-                </Text>
-              </TouchableOpacity>
-
-              <View style={styles.chantBottomRow}>
-                <TouchableOpacity
-                  style={[styles.filterPill, autoChant && styles.filterPillGold]}
-                  onPress={() => setAutoChant(!autoChant)}
-                >
-                  <Text
-                    style={[
-                      styles.filterPillText,
-                      { fontSize: fs(13) },
-                      autoChant && styles.filterPillTextGold,
-                    ]}
-                  >
-                    {autoChant ? '⏱ Đang tự gõ nhịp 2.4s' : '⏱ Tự động gõ theo nhịp thở'}
+                {/* Session Duration & Bell Interval Selectors */}
+                <View style={{ width: '100%', marginTop: 12 }}>
+                  <Text style={[styles.bookCategoryTag, { fontSize: fs(12), marginBottom: 6 }]}>
+                    ⏱ Chọn thời gian ngồi thiền / tụng kinh:
                   </Text>
-                </TouchableOpacity>
+                  <View style={{ flexDirection: 'row', gap: 7, marginBottom: 12 }}>
+                    {[5, 10, 15, 30, 45].map((mins) => {
+                      const active = bowlSessionMinutes === mins;
+                      return (
+                        <TouchableOpacity
+                          key={mins}
+                          style={[
+                            styles.filterPill,
+                            { flex: 1, paddingHorizontal: 4, alignItems: 'center' },
+                            active && styles.filterPillGold,
+                          ]}
+                          onPress={() => {
+                            Haptics.selectionAsync().catch(() => {});
+                            setBowlSessionMinutes(mins);
+                            if (autoChant) setBowlRemainingSec(mins * 60);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.filterPillText,
+                              { fontSize: fs(12.5) },
+                              active && styles.filterPillTextGold,
+                            ]}
+                          >
+                            {mins}p
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
 
-                <TouchableOpacity
-                  style={styles.resetBeadBtn}
-                  onPress={() => {
-                    Haptics.selectionAsync().catch(() => {});
-                    setBeadCount(0);
-                  }}
-                >
-                  <Text style={[styles.resetBeadText, { fontSize: fs(13) }]}>Đặt lại</Text>
-                </TouchableOpacity>
+                  <Text style={[styles.bookCategoryTag, { fontSize: fs(12), marginBottom: 6 }]}>
+                    🔔 Nhịp ngân chuông định kỳ:
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 7 }}>
+                    {[
+                      { sec: 15, label: 'Mỗi 15 giây' },
+                      { sec: 20, label: 'Mỗi 20 giây' },
+                      { sec: 30, label: 'Mỗi 30 giây' },
+                      { sec: 60, label: 'Mỗi 1 phút' },
+                    ].map((it) => {
+                      const active = bowlBellIntervalSec === it.sec;
+                      return (
+                        <TouchableOpacity
+                          key={it.sec}
+                          style={[
+                            styles.filterPill,
+                            { flex: 1, paddingHorizontal: 4, alignItems: 'center' },
+                            active && styles.filterPillGold,
+                          ]}
+                          onPress={() => {
+                            Haptics.selectionAsync().catch(() => {});
+                            setBowlBellIntervalSec(it.sec);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.filterPillText,
+                              { fontSize: fs(11.5) },
+                              active && styles.filterPillTextGold,
+                            ]}
+                          >
+                            {it.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
               </View>
-            </View>
-          </ScrollView>
+            </ScrollView>
+          )}
+
+          {/* SUB-TAB 2: LỊCH ÂM DƯƠNG VIỆT NAM & SỔ GHI CHÚ CHO NGƯỜI CAO TUỔI */}
+          {practiceSubTab === 'calendar' && (() => {
+            const now = new Date();
+            const targetDate = new Date(now.getFullYear(), now.getMonth() + calMonthOffset, 1);
+            const viewYear = targetDate.getFullYear();
+            const viewMonth = targetDate.getMonth() + 1;
+            const daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
+            const firstWeekday = (new Date(viewYear, viewMonth - 1, 1).getDay() + 6) % 7; // Monday = 0
+
+            const dayCells: Array<LunarDayInfo | null> = [];
+            for (let i = 0; i < firstWeekday; i++) dayCells.push(null);
+            for (let d = 1; d <= daysInMonth; d++) {
+              dayCells.push(convertSolarToLunar(d, viewMonth, viewYear));
+            }
+
+            const savedKeys = Object.keys(calendarNotes).sort().reverse();
+
+            return (
+              <ScrollView contentContainerStyle={styles.musicListScroll} showsVerticalScrollIndicator={false}>
+                {/* Selected Day Highlight Banner (Big Solar & Lunar Numbers for Seniors) */}
+                <View style={styles.lunarHeroCard}>
+                  <View style={styles.lunarHeroColumns}>
+                    <View style={styles.lunarHeroBox}>
+                      <Text style={[styles.lunarHeroLabel, { fontSize: fs(12) }]}>DƯƠNG LỊCH</Text>
+                      <Text style={[styles.lunarHeroBigNum, { fontSize: fs(32) }]}>
+                        {selectedLunarDate.solarDay}/{selectedLunarDate.solarMonth}
+                      </Text>
+                      <Text style={[styles.lunarHeroSub, { fontSize: fs(12) }]}>
+                        Năm {selectedLunarDate.solarYear}
+                      </Text>
+                    </View>
+
+                    <View style={styles.lunarDividerVert} />
+
+                    <View style={styles.lunarHeroBox}>
+                      <Text style={[styles.lunarHeroLabel, { fontSize: fs(12), color: '#f5d47a' }]}>
+                        ÂM LỊCH
+                      </Text>
+                      <Text style={[styles.lunarHeroBigNum, { fontSize: fs(32), color: '#f5d47a' }]}>
+                        {selectedLunarDate.lunarDay === 1
+                          ? `Mùng 1/${selectedLunarDate.lunarMonth}`
+                          : selectedLunarDate.lunarDay === 15
+                          ? `Rằm 15/${selectedLunarDate.lunarMonth}`
+                          : `${selectedLunarDate.lunarDay}/${selectedLunarDate.lunarMonth}`}
+                      </Text>
+                      <Text style={[styles.lunarHeroSub, { fontSize: fs(12), color: '#f5e8c7' }]}>
+                        Ngày {selectedLunarDate.canChiDay} · Năm {selectedLunarDate.canChiYear}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {!!selectedLunarDate.buddhistHoliday && (
+                    <View style={styles.lunarHolidayBadge}>
+                      <Text style={[styles.lunarHolidayText, { fontSize: fs(13.5) }]}>
+                        🪷 {selectedLunarDate.buddhistHoliday}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+
+                {/* Monthly Calendar Grid (Solar on top, Lunar at bottom, Gold border on Fasting Days, Red dot on Notes) */}
+                <View style={styles.calendarGridCard}>
+                  <View style={styles.calMonthHeader}>
+                    <TouchableOpacity
+                      style={styles.calNavBtn}
+                      onPress={() => {
+                        Haptics.selectionAsync().catch(() => {});
+                        setCalMonthOffset(calMonthOffset - 1);
+                      }}
+                    >
+                      <Text style={styles.calNavBtnText}>◀ Tháng trước</Text>
+                    </TouchableOpacity>
+
+                    <Text style={[styles.calMonthTitle, { fontSize: fs(16) }]}>
+                      Tháng {viewMonth} / {viewYear}
+                    </Text>
+
+                    <TouchableOpacity
+                      style={styles.calNavBtn}
+                      onPress={() => {
+                        Haptics.selectionAsync().catch(() => {});
+                        setCalMonthOffset(calMonthOffset + 1);
+                      }}
+                    >
+                      <Text style={styles.calNavBtnText}>Tháng sau ▶</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.calWeekHeaderRow}>
+                    {['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((w) => (
+                      <Text key={w} style={[styles.calWeekDayText, { fontSize: fs(12) }]}>
+                        {w}
+                      </Text>
+                    ))}
+                  </View>
+
+                  <View style={styles.calDaysWrap}>
+                    {dayCells.map((info, idx) => {
+                      if (!info) {
+                        return <View key={`empty-${idx}`} style={styles.calDayCellEmpty} />;
+                      }
+                      const isSelected = info.dateKey === selectedLunarDate.dateKey;
+                      const hasNote = !!calendarNotes[info.dateKey];
+                      const isSpecialChay = info.isNhiTrai || info.isTuTrai;
+
+                      return (
+                        <TouchableOpacity
+                          key={info.dateKey}
+                          style={[
+                            styles.calDayCell,
+                            isSpecialChay && styles.calDayCellChay,
+                            isSelected && styles.calDayCellSelected,
+                          ]}
+                          onPress={() => selectLunarDay(info)}
+                          activeOpacity={0.8}
+                        >
+                          <Text
+                            style={[
+                              styles.calSolarText,
+                              { fontSize: fs(14) },
+                              isSelected && { color: '#142b20', fontWeight: '800' },
+                            ]}
+                          >
+                            {info.solarDay}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.calLunarText,
+                              { fontSize: fs(10.5) },
+                              isSpecialChay && { color: '#f5d47a', fontWeight: '800' },
+                              isSelected && { color: '#2b4736', fontWeight: '800' },
+                            ]}
+                          >
+                            {info.lunarDay === 1
+                              ? `${info.lunarDay}/${info.lunarMonth}`
+                              : info.lunarDay === 15
+                              ? 'Rằm'
+                              : info.lunarDay}
+                          </Text>
+                          {hasNote && <View style={styles.calNoteDot} />}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  <Text style={[styles.calLegendText, { fontSize: fs(11.5) }]}>
+                    💡 Ô viền vàng: Ngày Chay (Mùng 1, 14, Rằm 15, 30 Âm) · Chấm đỏ: Ngày có ghi chú của bạn
+                  </Text>
+                </View>
+
+                {/* PERSONAL NOTEBOOK FOR THE SELECTED LUNAR DAY (Sổ Nhớ Cho Người Già) */}
+                <View style={styles.lunarNoteCard}>
+                  <Text style={[styles.sectionHeaderGold, { fontSize: fs(16), marginTop: 0 }]}>
+                    📝 Sổ Ghi Chú Nhắc Nhở Ngày {selectedLunarDate.solarDay}/{selectedLunarDate.solarMonth} (Âm: {selectedLunarDate.lunarDay}/{selectedLunarDate.lunarMonth})
+                  </Text>
+                  <Text style={[styles.sectionSubMuted, { fontSize: fs(12.5), marginBottom: 8 }]}>
+                    Chạm chọn gợi ý nhanh hoặc gõ lời nhắc (Ngày ăn chay, Ngày giỗ tổ tiên, Đi chùa lễ Phật, Uống thuốc):
+                  </Text>
+
+                  {/* 1-Tap Quick Note Templates for Seniors (No typing required!) */}
+                  <View style={styles.quickNotesRow}>
+                    {[
+                      '🥗 Ngày ăn chay tịnh tâm',
+                      '🕯️ Ngày giỗ / Cúng gia tiên',
+                      '🏯 Đi chùa lễ Phật & Cầu an',
+                      '📿 Tụng Kinh Địa Tạng / Phổ Môn',
+                    ].map((preset) => (
+                      <TouchableOpacity
+                        key={preset}
+                        style={styles.quickNoteChip}
+                        onPress={() => saveLunarDayNote(preset)}
+                      >
+                        <Text style={[styles.quickNoteChipText, { fontSize: fs(12) }]}>
+                          + {preset}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  <TextInput
+                    style={[styles.inAppInput, { fontSize: fs(14.5), minHeight: 70, marginTop: 8 }]}
+                    placeholder="Viết ghi chú của bạn cho ngày này (Ví dụ: Rằm mua hoa cúc vàng cúng Phật, giỗ Ông Nội...)"
+                    placeholderTextColor="#89a899"
+                    multiline
+                    value={noteInputText}
+                    onChangeText={setNoteInputText}
+                  />
+
+                  {!!noteSavedBanner && (
+                    <View style={[styles.orderSuccessBox, { marginTop: 8 }]}>
+                      <Text style={[styles.orderSuccessText, { fontSize: fs(13) }]}>
+                        {noteSavedBanner}
+                      </Text>
+                    </View>
+                  )}
+
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                    <TouchableOpacity
+                      style={[styles.modalCloseBtn, { flex: 1 }]}
+                      onPress={() => saveLunarDayNote()}
+                    >
+                      <Text style={[styles.modalCloseBtnText, { fontSize: fs(14.5) }]}>
+                        💾 Lưu Ghi Chú Ngày Này
+                      </Text>
+                    </TouchableOpacity>
+                    {!!calendarNotes[selectedLunarDate.dateKey] && (
+                      <TouchableOpacity
+                        style={[
+                          styles.modalCloseBtn,
+                          { backgroundColor: '#244736', paddingHorizontal: 14 },
+                        ]}
+                        onPress={() => saveLunarDayNote('')}
+                      >
+                        <Text style={{ color: '#f5d47a', fontWeight: '700', fontSize: fs(13.5) }}>
+                          Xóa
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+
+                  {/* List of All Saved Notes so Seniors never forget upcoming anniversaries */}
+                  {savedKeys.length > 0 && (
+                    <View style={{ marginTop: 16 }}>
+                      <Text style={[styles.bookCategoryTag, { fontSize: fs(13), marginBottom: 8 }]}>
+                        📌 Danh sách các ngày bạn đã ghi chú ({savedKeys.length}):
+                      </Text>
+                      {savedKeys.map((k) => {
+                        const parts = k.split('-').map((x) => parseInt(x, 10));
+                        const lInfo =
+                          parts.length === 3
+                            ? convertSolarToLunar(parts[2], parts[1], parts[0])
+                            : null;
+                        return (
+                          <TouchableOpacity
+                            key={k}
+                            style={styles.savedNoteRow}
+                            onPress={() => {
+                              if (lInfo) selectLunarDay(lInfo);
+                            }}
+                          >
+                            <View style={{ flex: 1 }}>
+                              <Text style={{ color: '#f5d47a', fontWeight: '800', fontSize: fs(13) }}>
+                                📅 Dương: {lInfo ? `${lInfo.solarDay}/${lInfo.solarMonth}/${lInfo.solarYear}` : k}
+                                {lInfo ? `  ·  Âm lịch: ${lInfo.lunarDay}/${lInfo.lunarMonth}` : ''}
+                              </Text>
+                              <Text style={{ color: '#ffffff', fontSize: fs(14), marginTop: 3 }}>
+                                {calendarNotes[k]}
+                              </Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={18} color="#f5d47a" />
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  )}
+                </View>
+              </ScrollView>
+            );
+          })()}
         </View>
       )}
 
@@ -3976,5 +4662,279 @@ const styles = StyleSheet.create({
     color: '#f5e8c7',
     fontWeight: '700',
     lineHeight: 20,
+  },
+  practiceSwitchRow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+  },
+  practiceSwitchBtn: {
+    flex: 1,
+    backgroundColor: '#173a2b',
+    paddingVertical: 11,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#355f4b',
+    alignItems: 'center',
+  },
+  practiceSwitchBtnActive: {
+    backgroundColor: '#f5d47a',
+    borderColor: '#f5d47a',
+  },
+  practiceSwitchText: {
+    color: '#d4e8dc',
+    fontWeight: '700',
+  },
+  practiceSwitchTextActive: {
+    color: '#142b20',
+    fontWeight: '800',
+  },
+  bowl3DStage: {
+    width: 260,
+    height: 260,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: 14,
+    position: 'relative',
+  },
+  bowlRippleRing: {
+    position: 'absolute',
+    width: 244,
+    height: 244,
+    borderRadius: 122,
+    borderWidth: 3.5,
+    borderColor: '#f5d47a',
+    backgroundColor: 'rgba(245, 212, 122, 0.08)',
+  },
+  bowl3DTouchWrap: {
+    width: 232,
+    height: 232,
+    borderRadius: 116,
+    overflow: 'hidden',
+    borderWidth: 2.5,
+    borderColor: '#f5d47a',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    backgroundColor: '#10281d',
+  },
+  bowl3DImage: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
+    position: 'absolute',
+  },
+  bowlStrikeBadge: {
+    backgroundColor: 'rgba(15, 38, 28, 0.88)',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#f5d47a',
+  },
+  bowlStrikeBadgeText: {
+    color: '#f5d47a',
+    fontWeight: '800',
+  },
+  oneTouchSessionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    backgroundColor: '#f5d47a',
+    paddingVertical: 13,
+    paddingHorizontal: 15,
+    borderRadius: 18,
+    marginTop: 4,
+  },
+  oneTouchSessionBtnActive: {
+    backgroundColor: '#266147',
+    borderWidth: 1.5,
+    borderColor: '#f5d47a',
+  },
+  oneTouchSessionTitle: {
+    color: '#142b20',
+    fontWeight: '800',
+  },
+  oneTouchSessionSub: {
+    color: '#2a4738',
+    marginTop: 2,
+  },
+  lunarHeroCard: {
+    backgroundColor: '#173a2b',
+    borderRadius: 18,
+    padding: 15,
+    marginBottom: 12,
+    borderWidth: 1.5,
+    borderColor: '#d9be6b',
+  },
+  lunarHeroColumns: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+  },
+  lunarHeroBox: {
+    alignItems: 'center',
+    flex: 1,
+  },
+  lunarDividerVert: {
+    width: 1,
+    height: 58,
+    backgroundColor: '#365f4c',
+  },
+  lunarHeroLabel: {
+    color: '#b8d1c4',
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  lunarHeroBigNum: {
+    color: '#ffffff',
+    fontWeight: '800',
+    fontFamily: SERIF_FONT,
+    marginVertical: 2,
+  },
+  lunarHeroSub: {
+    color: '#c8ddd1',
+  },
+  lunarHolidayBadge: {
+    marginTop: 12,
+    backgroundColor: 'rgba(245, 212, 122, 0.16)',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#f5d47a',
+    alignItems: 'center',
+  },
+  lunarHolidayText: {
+    color: '#f5d47a',
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  calendarGridCard: {
+    backgroundColor: '#163628',
+    borderRadius: 18,
+    padding: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#2e5744',
+  },
+  calMonthHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  calNavBtn: {
+    backgroundColor: '#1e4634',
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#3b6953',
+  },
+  calNavBtnText: {
+    color: '#f5d47a',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  calMonthTitle: {
+    color: '#ffffff',
+    fontWeight: '800',
+    fontFamily: SERIF_FONT,
+  },
+  calWeekHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginBottom: 6,
+  },
+  calWeekDayText: {
+    width: '13.5%',
+    textAlign: 'center',
+    color: '#f5d47a',
+    fontWeight: '700',
+  },
+  calDaysWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
+  },
+  calDayCellEmpty: {
+    width: '14.28%',
+    height: 50,
+  },
+  calDayCell: {
+    width: '14.28%',
+    height: 50,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'transparent',
+    position: 'relative',
+    marginBottom: 3,
+  },
+  calDayCellChay: {
+    backgroundColor: 'rgba(245, 212, 122, 0.1)',
+    borderColor: 'rgba(245, 212, 122, 0.45)',
+  },
+  calDayCellSelected: {
+    backgroundColor: '#f5d47a',
+    borderColor: '#ffffff',
+  },
+  calSolarText: {
+    color: '#ffffff',
+    fontWeight: '700',
+  },
+  calLunarText: {
+    color: '#a3beb0',
+  },
+  calNoteDot: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: '#ff6b6b',
+  },
+  calLegendText: {
+    color: '#b8d1c4',
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  lunarNoteCard: {
+    backgroundColor: '#173a2b',
+    borderRadius: 18,
+    padding: 15,
+    borderWidth: 1,
+    borderColor: '#355f4b',
+  },
+  quickNotesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  quickNoteChip: {
+    backgroundColor: '#1f4937',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#487a61',
+  },
+  quickNoteChipText: {
+    color: '#f5e8c7',
+    fontWeight: '600',
+  },
+  savedNoteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#132f23',
+    padding: 12,
+    borderRadius: 13,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#315a47',
   },
 });
