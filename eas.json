@@ -1,0 +1,42 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "base": {
+      "node": "22.12.0"
+    },
+    "testflight": {
+      "extends": "base",
+      "distribution": "store",
+      "ios": {
+        "resourceClass": "m-medium",
+        "autoIncrement": false
+      },
+      "credentialsSource": "local"
+    },
+    "production": {
+      "extends": "base",
+      "distribution": "store",
+      "ios": {
+        "resourceClass": "m-medium",
+        "autoIncrement": false
+      },
+      "credentialsSource": "local",
+      "android": {
+        "buildType": "app-bundle"
+      }
+    }
+  },
+  "submit": {
+    "testflight": {
+      "ios": {
+        "appleTeamId": "F7Q54BAFR9",
+        "ascApiKeyPath": "D:/keys/AuthKey_VHNVTX4YK5.p8",
+        "ascApiKeyIssuerId": "206e0a74-8710-4b82-83cf-7daa72b7c353",
+        "ascApiKeyId": "VHNVTX4YK5"
+      }
+    }
+  }
+}

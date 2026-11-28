@@ -1,0 +1,6 @@
+node_modules/
+.expo/
+credentials.json
+android/
+Builds/
+*.log
