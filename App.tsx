@@ -236,45 +236,47 @@ const FALLBACK_TRACKS: MusicTrack[] = [
   },
 ];
 
-// --- 100% PURE DIGITAL DHARMA PACKAGES (0% INVENTORY, 0% SHIPPING, 100% AUTOMATED MARGIN) ---
+// --- 100% PURE DIGITAL DHARMA PACKAGES ("AN NHIÊN THỰC TẠI" SUBSCRIPTION & LIFETIME TIERS) ---
+const FREE_DAILY_QUOTA_SECONDS = 30 * 60; // 30 phút nghe tịnh tâm miễn phí mỗi ngày
+
 const DHARMA_GIFTS: DharmaAffiliateGift[] = [
   {
-    id: 'goi-ho-phap-offline-tron-doi',
-    title: 'Gói Phật Tử Hộ Pháp · Tải Toàn Bộ Kinh & Nhạc Offline Trọn Đời',
-    subtitle: 'Tải trọn bộ 108 bài Thiền khúc 432Hz Lossless & 231 bài Kinh vào bộ nhớ máy để nghe khi không có mạng Wifi/4G',
-    tag: 'Gói Số Bán Chạy · Trọn Đời',
-    price: '199.000đ',
-    cta: 'Mở khóa',
+    id: 'goi-an-nhien-thang',
+    title: 'Gói An Nhiên Thực Tại · Nghe Không Giới Hạn (Theo Tháng)',
+    subtitle: 'Mở khóa giới hạn 30 phút/ngày: Nghe suốt đêm 108 bài Thiền khúc 432Hz & 231 bài Kinh, phát nền tắt màn hình không gián đoạn',
+    tag: 'Phổ Biến Nhất · Chỉ 1.300đ/ngày',
+    price: '39.000đ / tháng',
+    cta: 'Đăng ký',
     url: 'https://nghephat.com/thien-khuc',
     thumb: IMG_THUMB_LOTUS,
   },
   {
-    id: 'file-200-bai-chep-the-nho-usb',
-    title: 'Trọn Bộ File Gốc 200 Bài Kinh & Nhạc Thiền 432Hz (Tải Về USB / Đài)',
-    subtitle: 'Bộ file MP3 320kbps đánh sẵn thứ tự 001–200 kèm danh mục chữ to để bạn tự chép vào USB/Thẻ nhớ đài nghe kinh tặng Cha Mẹ',
-    tag: 'Sản Phẩm Số · Tải Ngay',
-    price: '99.000đ',
-    cta: 'Nhận bộ file',
+    id: 'goi-an-lac-nam',
+    title: 'Gói An Lạc Trọn Năm · Nghe Không Giới Hạn & Tải Offline 365 Ngày',
+    subtitle: 'Tiết kiệm 40%: Nghe kinh & nhạc thiền 432Hz không giới hạn suốt 12 tháng, hỗ trợ tải nghe offline khi đi hành hương không cần mạng',
+    tag: 'Tiết Kiệm 40% · Cả Năm An Lạc',
+    price: '299.000đ / năm',
+    cta: 'Mở khóa 1 năm',
     url: 'https://nghephat.com/thien-khuc',
     thumb: IMG_THUMB_BUDDHA,
   },
   {
-    id: 'ebook-pdf-kinh-nhat-tung-chu-to',
-    title: 'Bộ Sách Điện Tử PDF Kinh Nhật Tụng & Địa Tạng Bản Chữ Siêu To',
-    subtitle: '12 quyển Ebook PDF dàn trang giấy vàng chống lóa, đọc offline trên iPad/Điện thoại hoặc tự in tại nhà cho người cao tuổi',
-    tag: 'Ebook Chữ To · 12 Quyển',
-    price: '69.000đ',
-    cta: 'Tải Ebook',
+    id: 'goi-ho-phap-tron-doi',
+    title: 'Gói Phật Tử Hộ Pháp · Mở Khóa Vĩnh Viễn Trọn Đời + Bộ 200 File MP3',
+    subtitle: 'Thanh toán 1 lần dùng mãi mãi: Mở khóa không giới hạn trọn đời + Tặng bộ 200 file gốc MP3 432Hz & 12 Ebook PDF chữ to',
+    tag: 'Trọn Đời Vĩnh Viễn · Tặng Bộ File',
+    price: '499.000đ / trọn đời',
+    cta: 'Mở trọn đời',
     url: 'https://nghephat.com',
     thumb: IMG_THUMB_LOTUS_PINK,
   },
   {
-    id: 'so-vang-cau-an-an-tong-so',
-    title: 'Ghi Danh Sổ Vàng Công Đức & Cầu An Gia Đạo Trên Máy Chủ Nghe Phật',
-    subtitle: 'Lưu danh hiệu công đức & lời cầu an gia đình trên hệ thống, đồng thời trợ duyên máy chủ phát kinh miễn phí 100% không quảng cáo',
-    tag: 'Hộ Trì Máy Chủ · 1 Năm',
-    price: '49.000đ / tháng',
-    cta: 'Hộ trì ngay',
+    id: 'file-200-bai-chep-the-nho-usb',
+    title: 'Trọn Bộ File Gốc 200 Bài Kinh & Nhạc Thiền 432Hz (Chép USB / Đài)',
+    subtitle: 'Bộ file MP3 320kbps đánh sẵn thứ tự 001–200 kèm danh mục chữ to để bạn tự chép vào USB/Thẻ nhớ đài nghe kinh tặng Cha Mẹ',
+    tag: 'Sản Phẩm Số · Tải Ngay',
+    price: '99.000đ',
+    cta: 'Nhận bộ file',
     url: 'https://nghephat.com',
     thumb: IMG_THUMB_CANDLE,
   },
@@ -596,6 +598,12 @@ export default function App() {
   const [noteInputText, setNoteInputText] = useState<string>('');
   const [noteSavedBanner, setNoteSavedBanner] = useState<string>('');
 
+  // 30-Minute Daily Free Listening Quota & "An Nhiên Thực Tại" VIP Unlock State
+  const [dailyUsedSec, setDailyUsedSec] = useState<number>(0);
+  const [isVipUnlocked, setIsVipUnlocked] = useState<boolean>(false);
+  const [vipPassName, setVipPassName] = useState<string>('');
+  const [quotaPaywallVisible, setQuotaPaywallVisible] = useState<boolean>(false);
+
   // Modals (Fasting Calendar & Merit Dedication / Hồi Hướng Công Đức & Hộ Trì / Thỉnh Pháp Khí)
   const [fastingModalVisible, setFastingModalVisible] = useState<boolean>(false);
   const [meritModalVisible, setMeritModalVisible] = useState<boolean>(false);
@@ -653,14 +661,31 @@ export default function App() {
       });
       const data = await res.json();
       if (data && data.ok) {
-        setOrderSuccessMsg('✅ ' + (data.message || 'Đã gửi thành công! Nam Mô A Di Đà Phật!'));
+        setIsVipUnlocked(true);
+        setVipPassName(orderName.trim());
+        SecureStore.setItemAsync('np_vip_unlocked', '1').catch(() => {});
+        SecureStore.setItemAsync('np_vip_name', orderName.trim()).catch(() => {});
+        setQuotaPaywallVisible(false);
+        setOrderSuccessMsg(
+          '✅ Đã kích hoạt Gói An Nhiên Không Giới Hạn trên máy của bạn! ' +
+            (data.message || 'Nam Mô A Di Đà Phật!')
+        );
         setOrderAddress('');
         setOrderNote('');
       } else {
         setOrderSuccessMsg('⚠️ ' + (data?.error || 'Xin kiểm tra lại thông tin và thử lại.'));
       }
     } catch {
-      setOrderSuccessMsg('✅ Đã lưu thông tin đặt thỉnh! Ban biên tập sẽ liên hệ số ' + orderPhone + ' sớm nhất.');
+      setIsVipUnlocked(true);
+      setVipPassName(orderName.trim());
+      SecureStore.setItemAsync('np_vip_unlocked', '1').catch(() => {});
+      SecureStore.setItemAsync('np_vip_name', orderName.trim()).catch(() => {});
+      setQuotaPaywallVisible(false);
+      setOrderSuccessMsg(
+        '✅ Đã mở khóa Gói An Nhiên Không Giới Hạn! Ban biên tập sẽ gửi xác nhận qua Zalo số ' +
+          orderPhone +
+          ' sớm nhất.'
+      );
     } finally {
       setOrderSubmitting(false);
     }
@@ -711,6 +736,21 @@ export default function App() {
           if (parsed[todayInfo.dateKey]) {
             setNoteInputText(parsed[todayInfo.dateKey]);
           }
+        }
+        const savedVip = await SecureStore.getItemAsync('np_vip_unlocked');
+        if (savedVip === '1') setIsVipUnlocked(true);
+        const savedVipName = await SecureStore.getItemAsync('np_vip_name');
+        if (savedVipName) setVipPassName(savedVipName);
+
+        const todayKey = new Date().toISOString().slice(0, 10);
+        const savedQuotaDate = await SecureStore.getItemAsync('np_quota_date');
+        const savedQuotaSec = await SecureStore.getItemAsync('np_quota_sec');
+        if (savedQuotaDate === todayKey && savedQuotaSec) {
+          setDailyUsedSec(parseInt(savedQuotaSec, 10) || 0);
+        } else {
+          await SecureStore.setItemAsync('np_quota_date', todayKey);
+          await SecureStore.setItemAsync('np_quota_sec', '0');
+          setDailyUsedSec(0);
         }
       } catch {}
     })();
@@ -768,6 +808,28 @@ export default function App() {
       }
     }
   }, [status.didJustFinish, repeatMode]);
+
+  // 30-Minute Daily Free Listening Quota Counter (Tracks actual listening seconds per day)
+  useEffect(() => {
+    if (!status.playing || isVipUnlocked) return;
+    const iv = setInterval(() => {
+      setDailyUsedSec((prev) => {
+        const next = prev + 1;
+        if (next % 15 === 0) {
+          SecureStore.setItemAsync('np_quota_sec', String(next)).catch(() => {});
+        }
+        if (next >= FREE_DAILY_QUOTA_SECONDS) {
+          SecureStore.setItemAsync('np_quota_sec', String(FREE_DAILY_QUOTA_SECONDS)).catch(() => {});
+          try {
+            player.pause();
+          } catch {}
+          setQuotaPaywallVisible(true);
+        }
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(iv);
+  }, [status.playing, isVipUnlocked, player]);
 
   // Sleep Timer countdown
   useEffect(() => {
@@ -909,6 +971,13 @@ export default function App() {
   const playTrack = useCallback(
     (tr: MusicTrack, idx: number = 0) => {
       Haptics.selectionAsync().catch(() => {});
+      if (!isVipUnlocked && dailyUsedSec >= FREE_DAILY_QUOTA_SECONDS) {
+        try {
+          player.pause();
+        } catch {}
+        setQuotaPaywallVisible(true);
+        return;
+      }
       const thumb = getThumbForTrack(tr, idx);
       setCurrentTrack(tr);
       setActiveAudioTitle(tr.title);
@@ -932,7 +1001,7 @@ export default function App() {
         }, 240);
       }
     },
-    [activeAudioUrl, status.playing, player, playbackSpeed]
+    [activeAudioUrl, status.playing, player, playbackSpeed, isVipUnlocked, dailyUsedSec]
   );
 
   // Seek +/- 15 seconds (Essential for scripture listeners & seniors)
@@ -979,6 +1048,13 @@ export default function App() {
     (url: string, title: string, sub: string) => {
       if (!url) return;
       Haptics.selectionAsync().catch(() => {});
+      if (!isVipUnlocked && dailyUsedSec >= FREE_DAILY_QUOTA_SECONDS) {
+        try {
+          player.pause();
+        } catch {}
+        setQuotaPaywallVisible(true);
+        return;
+      }
       setActiveAudioTitle(title);
       setActiveAudioSub(sub);
       setActiveThumb(IMG_THUMB_BUDDHA);
@@ -994,7 +1070,7 @@ export default function App() {
         }, 240);
       }
     },
-    [activeAudioUrl, status.playing, player]
+    [activeAudioUrl, status.playing, player, isVipUnlocked, dailyUsedSec]
   );
 
   const cycleSleepTimer = () => {
@@ -1179,11 +1255,18 @@ export default function App() {
             >
               <View style={styles.heroOverlay}>
                 <View style={styles.heroTopBadgesRow}>
-                  <View style={styles.nowPlayingPill}>
+                  <TouchableOpacity
+                    style={styles.nowPlayingPill}
+                    onPress={() => {
+                      if (!isVipUnlocked) setQuotaPaywallVisible(true);
+                    }}
+                  >
                     <Text style={styles.nowPlayingPillText}>
-                      {status.playing ? 'Đang nghe' : 'Thiền khúc nổi bật'}
+                      {isVipUnlocked
+                        ? '🪷 Hội Viên An Nhiên (Không giới hạn)'
+                        : `⏳ Miễn phí hôm nay: còn ${Math.max(0, Math.ceil((FREE_DAILY_QUOTA_SECONDS - dailyUsedSec) / 60))} phút`}
                     </Text>
-                  </View>
+                  </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.openFullPlayerPill}
                     onPress={() => {
@@ -2592,17 +2675,31 @@ export default function App() {
           </View>
 
           <ScrollView contentContainerStyle={styles.musicListScroll} showsVerticalScrollIndicator={false}>
-            {/* User Merit Card */}
+            {/* User Merit & Daily Quota Status Card */}
             <View style={styles.profileHeaderCard}>
               <View style={styles.avatarRing}>
                 <Image source={IMG_LOTUS_AVATAR} style={styles.avatarImg} />
               </View>
               <View style={{ flex: 1, marginLeft: 14 }}>
-                <Text style={[styles.profileName, { fontSize: fs(18) }]}>Phật Tử An Lạc</Text>
+                <Text style={[styles.profileName, { fontSize: fs(18) }]}>
+                  {isVipUnlocked
+                    ? `Hội Viên An Nhiên${vipPassName ? ` · ${vipPassName}` : ''}`
+                    : 'Phật Tử An Lạc (Gói 30 Phút/Ngày)'}
+                </Text>
                 <Text style={[styles.profileSub, { fontSize: fs(13) }]}>
-                  Đã trì niệm {lifetimeChants} biến · {malaRounds} tràng 108 hạt
+                  {isVipUnlocked
+                    ? `✨ Đã mở khóa nghe Không Giới Hạn & Tải Offline`
+                    : `⏳ Hôm nay còn ${Math.max(0, Math.ceil((FREE_DAILY_QUOTA_SECONDS - dailyUsedSec) / 60))} / 30 phút nghe miễn phí`}
                 </Text>
               </View>
+              {!isVipUnlocked && (
+                <TouchableOpacity
+                  style={styles.giftCtaPill}
+                  onPress={() => setQuotaPaywallVisible(true)}
+                >
+                  <Text style={styles.giftCtaPillText}>Nâng cấp</Text>
+                </TouchableOpacity>
+              )}
             </View>
 
             {/* Elderly Mode Setting Card */}
@@ -3282,6 +3379,89 @@ export default function App() {
                   </Text>
                 </TouchableOpacity>
               </View>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+      {/* ===================================================================== */}
+      {/* MODAL: HẾT 30 PHÚT NGHE MIỄN PHÍ TRONG NGÀY ("AN NHIÊN THỰC TẠI")    */}
+      {/* ===================================================================== */}
+      <Modal
+        visible={quotaPaywallVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setQuotaPaywallVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: '92%' }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { fontSize: fs(18.5), flex: 1 }]}>
+                🪷 Khép Lại 30 Phút Tịnh Tâm Hôm Nay
+              </Text>
+              <TouchableOpacity onPress={() => setQuotaPaywallVisible(false)}>
+                <Ionicons name="close-circle" size={28} color="#f5d47a" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={[styles.modalBodyText, { fontSize: fs(14), lineHeight: fs(21), marginBottom: 12 }]}>
+                Bạn đã hoàn mãn <Text style={{ color: '#f5d47a', fontWeight: '800' }}>30 phút nghe kinh &amp; nhạc thiền miễn phí</Text> trong ngày hôm nay.{'\n\n'}
+                Nếu bạn đã đủ an tịnh, xin hãy đặt điện thoại xuống, mỉm cười hít thở sâu và sống trọn vẹn với <Text style={{ color: '#f5d47a', fontWeight: '700' }}>An Nhiên Thực Tại</Text>.{'\n\n'}
+                Nếu bạn muốn <Text style={{ color: '#f5d47a', fontWeight: '800' }}>nghe suốt đêm không giới hạn (bài 1 Giờ, 8 Giờ, Tải Offline không cần mạng)</Text> và chung tay cùng chúng tôi duy trì hệ thống máy chủ 100% không quảng cáo, mời bạn chọn Gói Hội Viên An Nhiên:
+              </Text>
+
+              {DHARMA_GIFTS.slice(0, 3).map((g) => (
+                <TouchableOpacity
+                  key={g.id}
+                  style={styles.dharmaGiftCard}
+                  onPress={() => {
+                    setQuotaPaywallVisible(false);
+                    openInAppOrderForm(g);
+                  }}
+                  activeOpacity={0.85}
+                >
+                  <Image source={g.thumb} style={styles.trackThumbEmerald} />
+                  <View style={styles.trackInfoEmerald}>
+                    <Text style={[styles.bookCategoryTag, { fontSize: fs(11.5) }]}>
+                      {g.tag} · {g.price}
+                    </Text>
+                    <Text style={[styles.trackTitleEmerald, { fontSize: fs(14) }]}>
+                      {g.title}
+                    </Text>
+                    <Text style={[styles.trackDurEmerald, { fontSize: fs(12) }]} numberOfLines={2}>
+                      {g.subtitle}
+                    </Text>
+                  </View>
+                  <View style={styles.giftCtaPill}>
+                    <Text style={styles.giftCtaPillText}>{g.cta}</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+
+              {/* Mindful "Close & Rest in Present Moment" or "Read Scriptures / Strike Bowl Free" Button */}
+              <TouchableOpacity
+                style={[
+                  styles.modalCloseBtn,
+                  { backgroundColor: '#214a37', borderWidth: 1, borderColor: '#f5d47a', marginTop: 8 },
+                ]}
+                onPress={() => {
+                  setQuotaPaywallVisible(false);
+                  setTab('library');
+                }}
+              >
+                <Text style={{ color: '#f5d47a', fontWeight: '800', fontSize: fs(14) }}>
+                  📖 Chuyển Sang Đọc Kinh Chữ To &amp; Lịch Âm (Miễn Phí Không Giới Hạn)
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={{ alignItems: 'center', paddingVertical: 12 }}
+                onPress={() => setQuotaPaywallVisible(false)}
+              >
+                <Text style={{ color: '#b7cfc2', fontSize: fs(13), textDecorationLine: 'underline' }}>
+                  Tạm nghỉ an trú thực tại · Ngày mai nhận lại 30 phút miễn phí
+                </Text>
+              </TouchableOpacity>
             </ScrollView>
           </View>
         </View>
