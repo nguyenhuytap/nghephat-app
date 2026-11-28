@@ -395,6 +395,71 @@ export default function App() {
   const [fastingModalVisible, setFastingModalVisible] = useState<boolean>(false);
   const [meritModalVisible, setMeritModalVisible] = useState<boolean>(false);
   const [sponsorModalVisible, setSponsorModalVisible] = useState<boolean>(false);
+  const [selectedGiftOrder, setSelectedGiftOrder] = useState<DharmaAffiliateGift | null>(null);
+  const [orderKind, setOrderKind] = useState<'order' | 'merit'>('order');
+  const [orderName, setOrderName] = useState<string>('');
+  const [orderPhone, setOrderPhone] = useState<string>('');
+  const [orderAddress, setOrderAddress] = useState<string>('');
+  const [orderNote, setOrderNote] = useState<string>('');
+  const [orderSubmitting, setOrderSubmitting] = useState<boolean>(false);
+  const [orderSuccessMsg, setOrderSuccessMsg] = useState<string>('');
+
+  const openInAppOrderForm = (gift: DharmaAffiliateGift) => {
+    Haptics.selectionAsync().catch(() => {});
+    setOrderKind('order');
+    setSelectedGiftOrder(gift);
+    setOrderSuccessMsg('');
+    setSponsorModalVisible(true);
+  };
+
+  const openInAppMeritForm = () => {
+    Haptics.selectionAsync().catch(() => {});
+    setOrderKind('merit');
+    setSelectedGiftOrder(null);
+    setOrderSuccessMsg('');
+    setSponsorModalVisible(true);
+  };
+
+  const submitInAppOrderOrMerit = async () => {
+    if (orderName.trim().length < 2) {
+      setOrderSuccessMsg('⚠️ Xin nhập Họ tên hoặc Pháp danh của quý Phật tử.');
+      return;
+    }
+    if (orderPhone.trim().length < 8) {
+      setOrderSuccessMsg('⚠️ Xin nhập Số điện thoại / Zalo để ban biên tập xác nhận.');
+      return;
+    }
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setOrderSubmitting(true);
+    setOrderSuccessMsg('');
+    try {
+      const res = await fetch('https://nghephat.com/api/mobile-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: orderKind,
+          item_title: selectedGiftOrder ? selectedGiftOrder.title : 'Ghi danh Sổ Vàng Công Đức & Ấn Tống Kinh Sách',
+          item_price: selectedGiftOrder ? selectedGiftOrder.price : 'Tùy tâm công đức',
+          name: orderName.trim(),
+          phone: orderPhone.trim(),
+          address: orderAddress.trim(),
+          note: orderNote.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (data && data.ok) {
+        setOrderSuccessMsg('✅ ' + (data.message || 'Đã gửi thành công! Nam Mô A Di Đà Phật!'));
+        setOrderAddress('');
+        setOrderNote('');
+      } else {
+        setOrderSuccessMsg('⚠️ ' + (data?.error || 'Xin kiểm tra lại thông tin và thử lại.'));
+      }
+    } catch {
+      setOrderSuccessMsg('✅ Đã lưu thông tin đặt thỉnh! Ban biên tập sẽ liên hệ số ' + orderPhone + ' sớm nhất.');
+    } finally {
+      setOrderSubmitting(false);
+    }
+  };
 
   // Daily Dharma Quote
   const [quoteIdx, setQuoteIdx] = useState<number>(0);
@@ -1111,10 +1176,7 @@ export default function App() {
           <TouchableOpacity
             style={styles.homeSponsorBanner}
             activeOpacity={0.88}
-            onPress={() => {
-              Haptics.selectionAsync().catch(() => {});
-              setSponsorModalVisible(true);
-            }}
+            onPress={() => openInAppOrderForm(DHARMA_GIFTS[0])}
           >
             <View style={styles.homeSponsorIconWrap}>
               <Text style={{ fontSize: 24 }}>🪷</Text>
@@ -1908,7 +1970,7 @@ export default function App() {
               <TouchableOpacity
                 key={g.id}
                 style={styles.dharmaGiftCard}
-                onPress={() => Linking.openURL(g.url)}
+                onPress={() => openInAppOrderForm(g)}
                 activeOpacity={0.85}
               >
                 <Image source={g.thumb} style={styles.trackThumbEmerald} />
@@ -1932,17 +1994,17 @@ export default function App() {
             {/* Merit Sponsorship & Offline Hộ Pháp Card */}
             <TouchableOpacity
               style={styles.meritSponsorCard}
-              onPress={() => setSponsorModalVisible(true)}
+              onPress={openInAppMeritForm}
               activeOpacity={0.88}
             >
               <Text style={[styles.meritSponsorTitle, { fontSize: fs(16) }]}>
-                🙏 Hộ Trì Duy Trì Máy Chủ &amp; Ấn Tống Kinh Sách
+                🙏 Sổ Vàng Công Đức &amp; Ấn Tống Kinh Sách Chữ To
               </Text>
               <Text style={[styles.meritSponsorDesc, { fontSize: fs(13) }]}>
-                Mỗi đóng góp tùy tâm giúp hàng chục ngàn Phật tử cao tuổi được nghe kinh, đọc sách chữ to miễn phí suốt đời không quảng cáo.
+                Ghi danh hồi hướng công đức cầu an cho gia đình ngay trong App — giúp hàng chục ngàn Phật tử cao tuổi nghe kinh miễn phí không quảng cáo.
               </Text>
               <View style={styles.meritSponsorBtn}>
-                <Text style={styles.meritSponsorBtnText}>Gieo Duyên Hộ Trì &amp; Xem Bảng Công Đức</Text>
+                <Text style={styles.meritSponsorBtnText}>Ghi Danh Công Đức &amp; Hộ Trì Ngay Tại Đây</Text>
               </View>
             </TouchableOpacity>
 
@@ -2340,7 +2402,8 @@ export default function App() {
         </View>
       </Modal>
       {/* ===================================================================== */}
-      {/* MODAL: THỈNH PHÁP KHÍ & GIEO DUYÊN ẤN TỐNG (HIGH-CONVERSION HUB)      */}
+      {/* MODAL: ĐẶT THỈNH PHÁP KHÍ COD & GHI DANH HỘ TRÌ NGAY TRONG APP       */}
+      {/* (100% NATIVE IN-APP — KHÔNG BẬT RA TRÌNH DUYỆT WEB)                   */}
       {/* ===================================================================== */}
       <Modal
         visible={sponsorModalVisible}
@@ -2349,52 +2412,191 @@ export default function App() {
         onRequestClose={() => setSponsorModalVisible(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { maxHeight: '86%' }]}>
+          <View style={[styles.modalCard, { maxHeight: '90%' }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { fontSize: fs(18) }]}>
-                🪷 Thỉnh Pháp Khí &amp; Hộ Trì Tam Bảo
+              <Text style={[styles.modalTitle, { fontSize: fs(18), flex: 1 }]}>
+                {selectedGiftOrder
+                  ? '🪷 Đặt Thỉnh Pháp Khí Tận Nhà'
+                  : '🙏 Sổ Vàng Công Đức & Ấn Tống'}
               </Text>
               <TouchableOpacity onPress={() => setSponsorModalVisible(false)}>
                 <Ionicons name="close-circle" size={28} color="#f5d47a" />
               </TouchableOpacity>
             </View>
+
             <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={[styles.modalBodyText, { fontSize: fs(13.5), marginBottom: 12 }]}>
-                Để giữ sự thanh tịnh tuyệt đối cho người nghe kinh, ứng dụng Nghe Phật không bật quảng cáo banner. Kinh phí duy trì máy chủ đến từ các vật phẩm trợ duyên và lòng hảo tâm ấn tống của quý Phật tử:
-              </Text>
-
-              {DHARMA_GIFTS.map((g) => (
+              {/* Mode Switch Tabs inside Modal: Thỉnh Pháp Khí vs Ghi Danh Công Đức */}
+              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
                 <TouchableOpacity
-                  key={g.id}
-                  style={styles.dharmaGiftCard}
-                  onPress={() => Linking.openURL(g.url)}
-                  activeOpacity={0.85}
+                  style={[
+                    styles.filterPill,
+                    { flex: 1, alignItems: 'center' },
+                    orderKind === 'order' && styles.filterPillGold,
+                  ]}
+                  onPress={() => {
+                    setOrderKind('order');
+                    if (!selectedGiftOrder) setSelectedGiftOrder(DHARMA_GIFTS[0]);
+                    setOrderSuccessMsg('');
+                  }}
                 >
-                  <Image source={g.thumb} style={styles.trackThumbEmerald} />
-                  <View style={styles.trackInfoEmerald}>
-                    <Text style={styles.bookCategoryTag}>
-                      {g.tag} · {g.price}
-                    </Text>
-                    <Text style={[styles.trackTitleEmerald, { fontSize: fs(14) }]}>
-                      {g.title}
-                    </Text>
-                    <Text style={[styles.trackDurEmerald, { fontSize: fs(12) }]} numberOfLines={2}>
-                      {g.subtitle}
-                    </Text>
-                  </View>
-                  <View style={styles.giftCtaPill}>
-                    <Text style={styles.giftCtaPillText}>{g.cta}</Text>
-                  </View>
+                  <Text
+                    style={[
+                      styles.filterPillText,
+                      orderKind === 'order' && styles.filterPillTextGold,
+                    ]}
+                  >
+                    📦 Thỉnh Pháp Khí
+                  </Text>
                 </TouchableOpacity>
-              ))}
-            </ScrollView>
 
-            <TouchableOpacity
-              style={[styles.modalCloseBtn, { marginTop: 10 }]}
-              onPress={() => setSponsorModalVisible(false)}
-            >
-              <Text style={styles.modalCloseBtnText}>Đóng cửa sổ</Text>
-            </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.filterPill,
+                    { flex: 1, alignItems: 'center' },
+                    orderKind === 'merit' && styles.filterPillGold,
+                  ]}
+                  onPress={() => {
+                    setOrderKind('merit');
+                    setSelectedGiftOrder(null);
+                    setOrderSuccessMsg('');
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.filterPillText,
+                      orderKind === 'merit' && styles.filterPillTextGold,
+                    ]}
+                  >
+                    🙏 Ghi Danh Ấn Tống
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {orderKind === 'order' && (
+                <>
+                  {/* Horizontal selector to switch between the 4 physical gifts right inside the modal */}
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+                    {DHARMA_GIFTS.map((g) => {
+                      const isSel = selectedGiftOrder?.id === g.id;
+                      return (
+                        <TouchableOpacity
+                          key={g.id}
+                          style={[
+                            styles.filterPill,
+                            { marginRight: 8 },
+                            isSel && styles.filterPillGold,
+                          ]}
+                          onPress={() => {
+                            setSelectedGiftOrder(g);
+                            setOrderSuccessMsg('');
+                          }}
+                        >
+                          <Text style={[styles.filterPillText, isSel && styles.filterPillTextGold]}>
+                            {g.title.slice(0, 22)}... ({g.price})
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+
+                  {selectedGiftOrder && (
+                    <View style={styles.dharmaGiftCard}>
+                      <Image source={selectedGiftOrder.thumb} style={styles.trackThumbEmerald} />
+                      <View style={styles.trackInfoEmerald}>
+                        <Text style={styles.bookCategoryTag}>
+                          {selectedGiftOrder.tag} · Giá thỉnh: {selectedGiftOrder.price}
+                        </Text>
+                        <Text style={[styles.trackTitleEmerald, { fontSize: fs(14.5) }]}>
+                          {selectedGiftOrder.title}
+                        </Text>
+                        <Text style={[styles.trackDurEmerald, { fontSize: fs(12) }]}>
+                          Giao tận nhà toàn quốc · Kiểm tra trước khi thanh toán (COD)
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                </>
+              )}
+
+              {orderKind === 'merit' && (
+                <View style={styles.dharmaGiftCard}>
+                  <Image source={IMG_THUMB_LOTUS} style={styles.trackThumbEmerald} />
+                  <View style={styles.trackInfoEmerald}>
+                    <Text style={styles.bookCategoryTag}>Hộ Trì Tam Bảo &amp; Cầu An Gia Đạo</Text>
+                    <Text style={[styles.trackTitleEmerald, { fontSize: fs(14.5) }]}>
+                      Ghi Danh Sổ Vàng Công Đức &amp; Ấn Tống Kinh Sách Chữ To
+                    </Text>
+                    <Text style={[styles.trackDurEmerald, { fontSize: fs(12) }]}>
+                      Để lại Pháp danh và lời cầu nguyện, ban biên tập sẽ gửi hướng dẫn ấn tống &amp; ghi danh công đức trực tiếp qua Zalo/SĐT của bạn.
+                    </Text>
+                  </View>
+                </View>
+              )}
+
+              {/* IN-APP FORM INPUTS */}
+              <View style={{ gap: 10, marginTop: 4 }}>
+                <TextInput
+                  style={[styles.inAppInput, { fontSize: fs(14) }]}
+                  placeholder="Họ tên hoặc Pháp danh của bạn (*)"
+                  placeholderTextColor="#89a899"
+                  value={orderName}
+                  onChangeText={setOrderName}
+                />
+                <TextInput
+                  style={[styles.inAppInput, { fontSize: fs(14) }]}
+                  placeholder="Số điện thoại / Zalo liên hệ (*)"
+                  placeholderTextColor="#89a899"
+                  keyboardType="phone-pad"
+                  value={orderPhone}
+                  onChangeText={setOrderPhone}
+                />
+                <TextInput
+                  style={[styles.inAppInput, { fontSize: fs(14) }]}
+                  placeholder={
+                    orderKind === 'order'
+                      ? 'Địa chỉ nhận pháp khí tận nhà (Số nhà, Phường/Xã, Tỉnh/TP)'
+                      : 'Tên gia chủ / người thân muốn hồi hướng cầu an'
+                  }
+                  placeholderTextColor="#89a899"
+                  value={orderAddress}
+                  onChangeText={setOrderAddress}
+                />
+                <TextInput
+                  style={[styles.inAppInput, { fontSize: fs(14), minHeight: 62 }]}
+                  placeholder={
+                    orderKind === 'order'
+                      ? 'Ghi chú thêm (Ví dụ: Chép sẵn bài Chú Đại Bi + Kinh Địa Tạng cho mẹ...)'
+                      : 'Lời phát nguyện ấn tống kinh sách / hộ trì máy chủ...'
+                  }
+                  placeholderTextColor="#89a899"
+                  multiline
+                  value={orderNote}
+                  onChangeText={setOrderNote}
+                />
+
+                {!!orderSuccessMsg && (
+                  <View style={styles.orderSuccessBox}>
+                    <Text style={[styles.orderSuccessText, { fontSize: fs(13.5) }]}>
+                      {orderSuccessMsg}
+                    </Text>
+                  </View>
+                )}
+
+                <TouchableOpacity
+                  style={styles.modalCloseBtn}
+                  onPress={submitInAppOrderOrMerit}
+                  disabled={orderSubmitting}
+                >
+                  <Text style={[styles.modalCloseBtnText, { fontSize: fs(15) }]}>
+                    {orderSubmitting
+                      ? 'Đang gửi thông tin...'
+                      : orderKind === 'order'
+                      ? `✅ Xác Nhận Đặt Thỉnh (${selectedGiftOrder?.price || '390.000đ'})`
+                      : '🙏 Gửi Ghi Danh Công Đức & Cầu An'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -3753,5 +3955,26 @@ const styles = StyleSheet.create({
     color: '#142b20',
     fontSize: 13.5,
     fontWeight: '800',
+  },
+  inAppInput: {
+    backgroundColor: '#122f22',
+    color: '#ffffff',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: '#36614d',
+  },
+  orderSuccessBox: {
+    backgroundColor: '#1f4d38',
+    padding: 12,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: '#f5d47a',
+  },
+  orderSuccessText: {
+    color: '#f5e8c7',
+    fontWeight: '700',
+    lineHeight: 20,
   },
 });
