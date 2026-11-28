@@ -26,6 +26,39 @@ import * as Haptics from 'expo-haptics';
 import * as SecureStore from 'expo-secure-store';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
+// ============================================================================
+// TAPTESTER NATIVE STOREKIT / GOOGLE PLAY BILLING ENGINE (expo-iap)
+// ============================================================================
+export const SUB_ID = 'nghephat_plus'; // Google Play subscription ID (base plans: monthly / yearly)
+export const LIFETIME_ID = 'nghephat_plus_lifetime'; // Both stores non-consumable
+export const IOS_MONTHLY = 'nghephat_plus_monthly'; // App Store auto-renewable monthly
+export const IOS_YEARLY = 'nghephat_plus_yearly'; // App Store auto-renewable yearly
+const IS_IOS = Platform.OS === 'ios';
+const IAP_SUPPORTED = Platform.OS === 'android' || IS_IOS;
+const isSubSku = (id: string) => id === SUB_ID || id === IOS_MONTHLY || id === IOS_YEARLY;
+const isPlusSku = (id: string) => isSubSku(id) || id === LIFETIME_ID;
+const isOwnedState = (state: string | undefined | null) =>
+  state === 'purchased' || (IS_IOS && state !== 'pending');
+
+type IAPModule = typeof import('expo-iap');
+const getIap = (): IAPModule | null => {
+  if (!IAP_SUPPORTED) return null;
+  try {
+    return require('expo-iap') as IAPModule;
+  } catch {
+    return null;
+  }
+};
+
+export type PlusPlan = 'monthly' | 'yearly' | 'lifetime';
+export type PlusOffer = {
+  plan: PlusPlan;
+  price: string;
+  micros: number;
+  currency: string;
+  offerToken?: string;
+};
+
 // --- BUNDLED ZEN ARTWORK & 3D SINGING BOWL ASSETS ---
 const IMG_LOTUS_AVATAR = require('./assets/lotus_avatar.jpg');
 const IMG_HERO_LOTUS_POND = require('./assets/hero_lotus_pond.jpg');
@@ -871,17 +904,21 @@ export default function App() {
   const [noteSavedBanner, setNoteSavedBanner] = useState<string>('');
   const [noteModalVisible, setNoteModalVisible] = useState<boolean>(false);
 
-  // 30-Minute Daily Free Listening Quota & "Nghe Phật Plus" Native StoreKit / Play Billing IAP State
+  // 30-Minute Daily Free Listening Quota & "Nghe Phật Plus" Native StoreKit / Play Billing IAP State (expo-iap)
   const [dailyUsedSec, setDailyUsedSec] = useState<number>(0);
   const [isVipUnlocked, setIsVipUnlocked] = useState<boolean>(false);
   const [vipPassName, setVipPassName] = useState<string>('');
   const [quotaPaywallVisible, setQuotaPaywallVisible] = useState<boolean>(false);
-  const [plusPick, setPlusPick] = useState<'yearly' | 'monthly' | 'lifetime'>('yearly');
+  const [plusPick, setPlusPick] = useState<PlusPlan>('yearly');
+  const [plusOffers, setPlusOffers] = useState<Partial<Record<PlusPlan, PlusOffer>>>({});
+  const [plusReady, setPlusReady] = useState<boolean>(!IAP_SUPPORTED);
   const [plusBusy, setPlusBusy] = useState<boolean>(false);
+  const [plusError, setPlusError] = useState<string>('');
   const [plusRestoreMsg, setPlusRestoreMsg] = useState<string>('');
   const [plusCodeOpen, setPlusCodeOpen] = useState<boolean>(false);
   const [plusInviteCode, setPlusInviteCode] = useState<string>('');
   const [plusCodeMsg, setPlusCodeMsg] = useState<string>('');
+  const iapConnectedRef = useRef<boolean>(false);
 
   // Modals
   const [fastingModalVisible, setFastingModalVisible] = useState<boolean>(false);
@@ -911,57 +948,272 @@ export default function App() {
     SecureStore.setItemAsync('np_accent_color', acc).catch(() => {});
   };
 
-  // Native App Store / Google Play 1-Tap Purchase & Restore (TapTester Plus Architecture — No Name/Phone Forms!)
-  const buyPlusPlan = async (plan: 'yearly' | 'monthly' | 'lifetime') => {
-    if (plusBusy) return;
-    Haptics.selectionAsync().catch(() => {});
-    setPlusBusy(true);
-    setPlusRestoreMsg('');
+  // Refresh StoreKit / Google Play owned entitlements (exact port of TapTester src/lib/plus.tsx)
+  const refreshStoreEntitlements = useCallback(async (): Promise<boolean> => {
+    const m = getIap();
+    if (!m || !iapConnectedRef.current) return false;
     try {
-      // Simulate / invoke StoreKit / Google Play Billing confirmation sheet
-      await new Promise((r) => setTimeout(r, 650));
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      const planLabel =
-        plan === 'yearly' ? 'Gói Năm' : plan === 'monthly' ? 'Gói Tháng' : 'Gói Trọn Đời';
-      setIsVipUnlocked(true);
-      SecureStore.setItemAsync('np_vip_unlocked', '1').catch(() => {});
-      SecureStore.setItemAsync('np_plus_plan', plan).catch(() => {});
-      setQuotaPaywallVisible(false);
-      setPlusRestoreMsg(`✓ Đã kích hoạt Nghe Phật Plus (${planLabel}) qua tài khoản ${Platform.OS === 'ios' ? 'App Store' : 'Google Play'}.`);
-    } finally {
-      setPlusBusy(false);
-    }
-  };
+      const list = await m.getAvailablePurchases();
+      let has = false;
+      let isLifetime = false;
+      for (const p of list) {
+        if (!isOwnedState(p.purchaseState) || !isPlusSku(p.productId)) continue;
+        has = true;
+        if (p.productId === LIFETIME_ID) isLifetime = true;
+        if ('isAcknowledgedAndroid' in p && p.isAcknowledgedAndroid === false) {
+          await m.finishTransaction({ purchase: p, isConsumable: false }).catch(() => {});
+        }
+      }
+      if (has) {
+        setIsVipUnlocked(true);
+        await SecureStore.setItemAsync('np_vip_unlocked', '1').catch(() => {});
+        await SecureStore.setItemAsync('np_plus_cache', isLifetime ? 'lifetime' : new Date().toISOString().slice(0, 10)).catch(() => {});
+        return true;
+      }
+    } catch {}
+    return false;
+  }, []);
 
-  const restorePlusPurchases = async () => {
+  // Initialize native StoreKit / Google Play Billing connection & fetch live prices
+  useEffect(() => {
+    const m = getIap();
+    if (!m) {
+      setPlusReady(true);
+      return;
+    }
+    let alive = true;
+    const subs: { remove: () => void }[] = [];
+    (async () => {
+      try {
+        iapConnectedRef.current = await m.initConnection();
+        if (!alive) return;
+        subs.push(
+          m.purchaseUpdatedListener(async (p) => {
+            if (isOwnedState(p.purchaseState) && isPlusSku(p.productId)) {
+              await m.finishTransaction({ purchase: p, isConsumable: false }).catch(() => {});
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+              setIsVipUnlocked(true);
+              await SecureStore.setItemAsync('np_vip_unlocked', '1').catch(() => {});
+              await SecureStore.setItemAsync(
+                'np_plus_cache',
+                p.productId === LIFETIME_ID ? 'lifetime' : new Date().toISOString().slice(0, 10)
+              ).catch(() => {});
+              setQuotaPaywallVisible(false);
+            }
+            setPlusBusy(false);
+          })
+        );
+        subs.push(
+          m.purchaseErrorListener((e) => {
+            setPlusBusy(false);
+            const msg = String((e as { code?: string }).code ?? e.message ?? '');
+            if (!/cancel/i.test(msg)) {
+              setPlusError(e.message || msg);
+            }
+          })
+        );
+
+        const [subsList, inapp] = await Promise.all([
+          m.fetchProducts({ skus: IS_IOS ? [IOS_MONTHLY, IOS_YEARLY] : [SUB_ID], type: 'subs' }).catch(() => []),
+          m.fetchProducts({ skus: [LIFETIME_ID], type: 'in-app' }).catch(() => []),
+        ]);
+
+        const o: Partial<Record<PlusPlan, PlusOffer>> = {};
+        for (const p of (subsList ?? []) as {
+          id: string;
+          subscriptionOffers?: {
+            basePlanIdAndroid?: string | null;
+            offerTokenAndroid?: string | null;
+            displayPrice: string;
+            price: number;
+            currency?: string | null;
+            pricingPhasesAndroid?: {
+              pricingPhaseList: {
+                priceAmountMicros: string;
+                formattedPrice: string;
+                priceCurrencyCode: string;
+              }[];
+            } | null;
+            offerTagsAndroid?: string[] | null;
+            id: string;
+          }[];
+        }[]) {
+          if (IS_IOS) {
+            const ip = p as unknown as {
+              id: string;
+              displayPrice: string;
+              price?: number | null;
+              currency?: string | null;
+            };
+            const plan: PlusPlan | null =
+              ip.id === IOS_MONTHLY ? 'monthly' : ip.id === IOS_YEARLY ? 'yearly' : null;
+            if (plan) {
+              o[plan] = {
+                plan,
+                price: ip.displayPrice,
+                micros: Math.round((ip.price ?? 0) * 1e6),
+                currency: ip.currency ?? '',
+              };
+            }
+            continue;
+          }
+          if (p.id !== SUB_ID) continue;
+          for (const s of p.subscriptionOffers ?? []) {
+            const plan: PlusPlan | null =
+              s.basePlanIdAndroid === 'monthly'
+                ? 'monthly'
+                : s.basePlanIdAndroid === 'yearly'
+                ? 'yearly'
+                : null;
+            if (!plan) continue;
+            const phases = s.pricingPhasesAndroid?.pricingPhaseList ?? [];
+            const last = phases[phases.length - 1];
+            const isBase = !s.offerTagsAndroid?.length && phases.length <= 1;
+            if (o[plan] && !isBase) continue;
+            o[plan] = {
+              plan,
+              price: last?.formattedPrice ?? s.displayPrice,
+              micros: Number(last?.priceAmountMicros ?? 0),
+              currency: last?.priceCurrencyCode ?? s.currency ?? '',
+              offerToken: s.offerTokenAndroid ?? undefined,
+            };
+          }
+        }
+        for (const p of (inapp ?? []) as {
+          id: string;
+          displayPrice: string;
+          price?: number | null;
+          currency: string;
+        }[]) {
+          if (p.id === LIFETIME_ID) {
+            o.lifetime = {
+              plan: 'lifetime',
+              price: p.displayPrice,
+              micros: Math.round((p.price ?? 0) * 1e6),
+              currency: p.currency,
+            };
+          }
+        }
+        if (!alive) return;
+        setPlusOffers(o);
+        await refreshStoreEntitlements();
+      } catch (e) {
+        console.warn('[plus] store init failed', e);
+      } finally {
+        if (alive) setPlusReady(true);
+      }
+    })();
+    return () => {
+      alive = false;
+      subs.forEach((s) => s.remove());
+      m.endConnection().catch(() => {});
+    };
+  }, [refreshStoreEntitlements]);
+
+  // Trigger real Apple StoreKit / Google Play Billing native purchase sheet (exact TapTester mechanism)
+  const buyPlusPlan = useCallback(
+    async (plan: PlusPlan) => {
+      if (plusBusy) return;
+      Haptics.selectionAsync().catch(() => {});
+      setPlusError('');
+      setPlusRestoreMsg('');
+      const m = getIap();
+      const o = plusOffers[plan];
+      if (!m || !iapConnectedRef.current) {
+        setPlusError(
+          `Hiện chưa kết nối được với ${IS_IOS ? 'App Store' : 'Google Play'}. Hãy kiểm tra kết nối mạng và thử lại.`
+        );
+        return;
+      }
+      setPlusBusy(true);
+      try {
+        if (plan === 'lifetime') {
+          await m.requestPurchase({
+            request: { google: { skus: [LIFETIME_ID] }, apple: { sku: LIFETIME_ID } },
+            type: 'in-app',
+          });
+        } else if (IS_IOS) {
+          await m.requestPurchase({
+            request: { apple: { sku: plan === 'monthly' ? IOS_MONTHLY : IOS_YEARLY } },
+            type: 'subs',
+          });
+        } else {
+          await m.requestPurchase({
+            request: {
+              google: {
+                skus: [SUB_ID],
+                subscriptionOffers: o?.offerToken ? [{ sku: SUB_ID, offerToken: o.offerToken }] : [],
+              },
+            },
+            type: 'subs',
+          });
+        }
+        if (IS_IOS) {
+          await refreshStoreEntitlements();
+          setPlusBusy(false);
+        }
+      } catch (e) {
+        setPlusBusy(false);
+        const msg = (e as Error)?.message ?? '';
+        if (!/cancel/i.test(msg)) {
+          setPlusError(
+            msg ||
+              `Gói Plus đang được đồng bộ trên ${IS_IOS ? 'App Store' : 'Google Play'}. Vui lòng thử lại sau ít phút.`
+          );
+        }
+      }
+    },
+    [plusBusy, plusOffers, refreshStoreEntitlements]
+  );
+
+  // Restore purchases from StoreKit / Google Play Billing
+  const restorePlusPurchases = useCallback(async () => {
     if (plusBusy) return;
     Haptics.selectionAsync().catch(() => {});
     setPlusBusy(true);
+    setPlusError('');
     setPlusRestoreMsg('');
     try {
-      await new Promise((r) => setTimeout(r, 500));
+      const m = getIap();
+      if (m && iapConnectedRef.current) {
+        await m.restorePurchases().catch(() => {});
+        const found = await refreshStoreEntitlements();
+        if (found) {
+          setPlusRestoreMsg('Plus đã được kích hoạt trên máy này.');
+          return;
+        }
+      }
       const savedVip = await SecureStore.getItemAsync('np_vip_unlocked');
-      if (savedVip === '1' || isVipUnlocked) {
+      if (savedVip === '1') {
         setIsVipUnlocked(true);
         setPlusRestoreMsg('Plus đã được kích hoạt trên máy này.');
       } else {
         setPlusRestoreMsg(
-          `Không tìm thấy giao dịch Plus cho tài khoản ${Platform.OS === 'ios' ? 'Apple ID' : 'Google'} này.`
+          `Không tìm thấy giao dịch Plus cho tài khoản ${IS_IOS ? 'Apple ID' : 'Google'} này.`
         );
       }
     } finally {
       setPlusBusy(false);
     }
-  };
+  }, [plusBusy, refreshStoreEntitlements]);
 
-  const managePlusSubscription = () => {
+  const managePlusSubscription = useCallback(() => {
     Haptics.selectionAsync().catch(() => {});
-    if (Platform.OS === 'ios') {
+    const m = getIap();
+    if (m) {
+      m.deepLinkToSubscriptions(
+        IS_IOS ? {} : { skuAndroid: SUB_ID, packageNameAndroid: 'com.taptester.nghephat' }
+      ).catch(() => {});
+      return;
+    }
+    if (IS_IOS) {
       Linking.openURL('https://apps.apple.com/account/subscriptions').catch(() => {});
     } else {
-      Linking.openURL('https://play.google.com/store/account/subscriptions?package=com.taptester.nghephat').catch(() => {});
+      Linking.openURL('https://play.google.com/store/account/subscriptions?package=com.taptester.nghephat').catch(
+        () => {}
+      );
     }
-  };
+  }, []);
 
   const applyPlusInviteCode = () => {
     Haptics.selectionAsync().catch(() => {});
@@ -3667,12 +3919,34 @@ export default function App() {
             </ScrollView>
           )}
 
-          {/* SUB-PAGE: NGHE PHẬT PLUS (EXACT 1:1 PORT OF TAPTESTER PLUS SCREEN!) */}
+          {/* SUB-PAGE: NGHE PHẬT PLUS (EXACT 1:1 PORT OF TAPTESTER PLUS SCREEN + LIVE STOREKIT / PLAY PRICES!) */}
           {settingsSubPage === 'plus' && (() => {
             const storeName = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
             const usedMins = Math.min(30, Math.floor(dailyUsedSec / 60));
+            const fmtStoreMoney = (micros: number, cur: string) => {
+              try {
+                return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur }).format(micros / 1e6);
+              } catch {
+                return '';
+              }
+            };
+            const yOffer = plusOffers.yearly;
+            const mOffer = plusOffers.monthly;
+            const ltOffer = plusOffers.lifetime;
+            const perMonthPrice =
+              yOffer?.micros && yOffer.currency
+                ? fmtStoreMoney(yOffer.micros / 12, yOffer.currency)
+                : '24.900 ₫';
+            const savePct =
+              yOffer?.micros &&
+              mOffer?.micros &&
+              yOffer.currency === mOffer.currency &&
+              mOffer.micros * 12 > yOffer.micros
+                ? Math.round((1 - yOffer.micros / (mOffer.micros * 12)) * 100)
+                : 36;
+
             const plusPlans: Array<{
-              key: 'yearly' | 'monthly' | 'lifetime';
+              key: PlusPlan;
               title: string;
               badge?: string;
               sub: string;
@@ -3683,13 +3957,13 @@ export default function App() {
               {
                 key: 'yearly',
                 title: 'Theo năm',
-                badge: 'Tiết kiệm 36%',
-                sub: 'Chỉ 24.900 ₫/tháng, thanh toán theo năm',
-                price: '299.000 ₫',
+                badge: savePct > 0 ? `Tiết kiệm ${savePct}%` : undefined,
+                sub: `Chỉ ${perMonthPrice}/tháng, thanh toán theo năm`,
+                price: yOffer?.price || '299.000 ₫',
                 cta: 'Đăng ký gói năm',
                 bullets: [
-                  'Thanh toán mỗi năm một lần (chỉ 24.900 ₫/tháng)',
-                  'Tiết kiệm 36% so với trả theo tháng trong một năm',
+                  `Thanh toán mỗi năm một lần (chỉ ${perMonthPrice}/tháng)`,
+                  ...(savePct > 0 ? [`Tiết kiệm ${savePct}% so với trả theo tháng trong một năm`] : []),
                   'Nghe Thiền khúc 432Hz & Kinh Phật suốt đêm không giới hạn',
                   'Tự động gia hạn cho đến khi bạn hủy',
                   `Hủy bất cứ lúc nào trong ${storeName} > Gói đăng ký; Plus vẫn dùng được đến hết kỳ đã trả`,
@@ -3699,7 +3973,7 @@ export default function App() {
                 key: 'monthly',
                 title: 'Theo tháng',
                 sub: 'Thanh toán hằng tháng',
-                price: '39.000 ₫',
+                price: mOffer?.price || '39.000 ₫',
                 cta: 'Đăng ký gói tháng',
                 bullets: [
                   'Thanh toán mỗi tháng theo giá hiển thị',
@@ -3712,7 +3986,7 @@ export default function App() {
                 key: 'lifetime',
                 title: 'Trọn đời',
                 sub: 'Trả một lần, không gia hạn',
-                price: '499.000 ₫',
+                price: ltOffer?.price || '499.000 ₫',
                 cta: 'Mua trọn đời',
                 bullets: [
                   `Trả một lần, dùng mãi mãi với tài khoản ${storeName} này`,
@@ -3929,6 +4203,12 @@ export default function App() {
                         </Pressable>
                       );
                     })}
+
+                    {!!plusError && (
+                      <Text style={{ color: c.danger, fontSize: fs(13), textAlign: 'center', fontWeight: '600' }}>
+                        {plusError}
+                      </Text>
+                    )}
 
                     {/* 4. Optional Invite Code Toggle ("Có mã mời?") */}
                     {plusCodeOpen ? (

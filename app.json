@@ -30,7 +30,7 @@
     "ios": {
       "bundleIdentifier": "com.taptester.nghephat",
       "appleTeamId": "F7Q54BAFR9",
-      "buildNumber": "12",
+      "buildNumber": "13",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
@@ -45,6 +45,7 @@
     "plugins": [
       "expo-secure-store",
       "expo-localization",
+      "expo-iap",
       [
         "expo-build-properties",
         {
